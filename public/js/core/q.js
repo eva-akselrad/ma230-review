@@ -35,16 +35,51 @@ export function multi({ prompt, options, explain, figure, keepOrder = false }) {
 
 const toFrac = (x) => (x instanceof Frac ? x : typeof x === 'string' ? evaluate(x) : new Frac(BigInt(x)));
 
-/** A number. Students may type an expression such as 2^27 - 2 or 3/2. */
-export function num({ prompt, answer, explain, figure, answerText, placeholder }) {
+// Typed answers must be plain whole numbers a phone keyboard can enter: no ^, /, or huge digit strings.
+const MAX_TYPED = 10n ** 6n;
+const typeable = (t) => t.isInt() && (t.n < 0n ? -t.n : t.n) < MAX_TYPED;
+
+/** Plausible wrong values near a number, for when it has to become multiple choice. */
+function nearMisses(t) {
+  const out = [];
+  if (!t.isInt()) {
+    const { n, d } = t;
+    out.push(new Frac(n, d + 1n), new Frac(n + 1n, d), new Frac(n * 2n, d), new Frac(n, d * 2n));
+    if (d > 2n) out.push(new Frac(n, d - 1n));
+  } else {
+    out.push(t.add(1), t.sub(1), t.mul(2), t.add(t.div(10).n || 1n), t.sub(2));
+  }
+  return out;
+}
+
+/**
+ * A number. Small integers are typed; anything else (fractions, powers, 7+ digits) becomes
+ * multiple choice. `wrong` may give [tex, value] distractors in the same notation as `answerText`.
+ */
+export function num({ prompt, answer, explain, figure, answerText, placeholder, wrong }) {
   const target = toFrac(answer);
+  if (!typeable(target)) {
+    let label, others;
+    if (wrong?.length) {
+      label = answerText ?? `$${target.tex()}$`;
+      others = wrong.filter(([, v]) => !toFrac(v).eq(target)).map(([t]) => `$${t}$`);
+    } else {
+      label = `$${target.tex()}$`;
+      others = nearMisses(target).filter((v) => !v.eq(target)).map((v) => `$${v.tex()}$`);
+    }
+    return mc({ prompt, answer: label, wrong: others, explain, figure });
+  }
   return {
     type: 'input', mode: 'number', prompt, figure, explain, raw: target.toString(),
-    placeholder: placeholder ?? 'A number or expression, like 2^10 - 1',
+    placeholder: placeholder ?? 'Type a whole number',
     answerText: answerText ?? `$${target.tex()}$`,
     check(raw) {
-      try { return { ok: evaluate(raw).eq(target) }; }
-      catch (e) { return { error: `Couldn't read that: ${e.message}` }; }
+      const s = String(raw).replace(/[\s,]/g, '').replace(/[−–]/g, '-');
+      if (!/^-?\d+$/.test(s)) {
+        // Still accept an expression from someone who types one, but ask for plain digits otherwise.
+        try { return { ok: evaluate(raw).eq(target) }; } catch { return { error: 'Digits only, please. A minus sign is allowed.' }; }
+      }
+      return { ok: BigInt(s) === target.n };
     },
   };
 }
@@ -54,10 +89,11 @@ export function list({ prompt, answer, ordered = true, explain, figure, answerTe
   const target = answer.map(toFrac);
   return {
     type: 'input', mode: 'list', prompt, figure, explain, raw: target.map(String).join(', '),
-    placeholder: placeholder ?? 'Separate with commas: 1, 4, 13',
+    placeholder: placeholder ?? 'Numbers separated by commas or spaces',
     answerText: answerText ?? `$${target.map((t) => t.tex()).join(',\\ ')}$`,
     check(raw) {
-      const parts = String(raw).split(/[,;]+/).map((p) => p.trim()).filter(Boolean);
+      // Commas or spaces both separate values; "- 3" style spacing is folded back onto the number.
+      const parts = String(raw).replace(/[−–]/g, '-').replace(/-\s+/g, '-').split(/[,;\s]+/).map((p) => p.trim()).filter(Boolean);
       let got;
       try { got = parts.map(evaluate); } catch (e) { return { error: `Couldn't read that: ${e.message}` }; }
       if (got.length !== target.length) return { ok: false, note: `Expected ${target.length} values, got ${got.length}.` };
@@ -74,8 +110,8 @@ export function setInput({ prompt, answer, explain, figure, answerText, placehol
   const norm = (t) => String(t).trim().toLowerCase();
   const target = new Set(answer.map(norm));
   return {
-    type: 'input', mode: 'set', prompt, figure, explain, raw: answer.length ? answer.join(', ') : '{}',
-    placeholder: placeholder ?? 'Like {1, 4, 7}, or {} for the empty set',
+    type: 'input', mode: 'set', prompt, figure, explain, raw: answer.length ? answer.join(' ') : 'none',
+    placeholder: placeholder ?? 'Like 1 4 7, or none for the empty set',
     answerText: answerText ?? (answer.length ? `$\\{${answer.join(', ')}\\}$` : '$\\varnothing$'),
     check(raw) {
       const s = String(raw).trim();

@@ -70,10 +70,13 @@ function powersOfTwo() {
   const ans = (1n << big(b + 1)) - (1n << big(a));
   const first = a === 0 ? '1' : a === 1 ? '2' : `2^{${a}}`;
   const second = a === 0 ? '2' : `2^{${a + 1}}`;
+  const P = (e) => 1n << big(e);
+  const form = (e, k) => [`2^{${e}} - ${k}`, P(e) - big(k)];
   return num({
-    prompt: `Use $1 + 2 + 2^2 + \\cdots + 2^n = 2^{n+1} - 1$ to evaluate $$${first} + ${second} + \\cdots + 2^{${b}}$$ You can type an expression, like \`2^10 - 1\`.`,
+    prompt: `Use $1 + 2 + 2^2 + \\cdots + 2^n = 2^{n+1} - 1$ to evaluate $$${first} + ${second} + \\cdots + 2^{${b}}$$`,
     answer: ans,
-    answerText: a === 0 ? `$2^{${b + 1}} - 1$` : `$2^{${b + 1}} - ${2 ** a}$`,
+    answerText: `$2^{${b + 1}} - ${2 ** a}$`,
+    wrong: [form(b + 1, a === 0 ? 2 : 1), form(b, 2 ** a), form(b + 2, 2 ** a), form(b + 1, 2 ** (a + 1)), form(b, 1)],
     explain: a === 0
       ? `$n = ${b}$, so the sum is $2^{${b + 1}} - 1$.`
       : `Start from the full sum $1 + 2 + \\cdots + 2^{${b}} = 2^{${b + 1}} - 1$ and subtract the missing terms $1 + \\cdots + 2^{${a - 1}} = 2^{${a}} - 1$:\n$$(2^{${b + 1}} - 1) - (2^{${a}} - 1) = 2^{${b + 1}} - ${2 ** a}$$`,
@@ -87,7 +90,12 @@ function geometric() {
   return num({
     prompt: `Use $\\sum_{i=0}^{n} r^i = \\frac{r^{n+1} - 1}{r - 1}$ to evaluate $$1 + ${r} + ${r}^2 + \\cdots + ${r}^{${n}}$$`,
     answer: ans,
-    answerText: `$\\frac{${r}^{${n + 1}} - 1}{${r - 1}} = ${ans}$`,
+    answerText: r === 2 ? `$2^{${n + 1}} - 1$` : `$\\frac{${r}^{${n + 1}} - 1}{${r - 1}}$`,
+    wrong: (() => {
+      const R2 = big(r), D = big(r - 1);
+      const g = (e, sub, den) => [den === 1n ? `${r}^{${e}} - ${sub}` : `\\frac{${r}^{${e}} - ${sub}}{${den}}`, new Frac(R2 ** big(e) - big(sub), den)];
+      return [g(n, 1, D), g(n + 2, 1, D), g(n + 1, 1, R2), g(n + 1, 1, 1n), g(n + 1, r, D)];
+    })(),
     explain: `Here $r = ${r}$ and the last exponent is $n = ${n}$, so $$\\frac{${r}^{${n + 1}} - 1}{${r} - 1} = \\frac{${big(r) ** big(n + 1)} - 1}{${r - 1}} = ${ans}$$ Note the exponent on top is one **more** than the last exponent in the sum.`,
   });
 }
@@ -98,9 +106,13 @@ function geometricShifted() {
   const a = int(1, 3), b = a + int(3, 8);
   // c*r^a + ... + c*r^b = c*(r^(b+1) - r^a)/(r-1)
   const ans = new Frac(big(c) * (big(r) ** big(b + 1) - big(r) ** big(a)), r - 1);
+  const R2 = big(r);
+  const f = (k, hi, lo) => [`${k === 1 ? '' : `${k}\\cdot`}\\frac{${r}^{${hi}} - ${lo === 0 ? 1 : `${r}^{${lo}}`}}{${r - 1}}`, new Frac(big(k) * (R2 ** big(hi) - R2 ** big(lo)), r - 1)];
   return num({
     prompt: `Evaluate $$\\sum_{i=${a}}^{${b}} ${c}\\cdot ${r}^{i}$$`,
     answer: ans,
+    answerText: `$${f(c, b + 1, a)[0]}$`,
+    wrong: [f(c, b, a), f(c, b + 1, a - 1), f(c, b + 1, 0), f(1, b + 1, a), f(c, b + 2, a)],
     explain: `Pull out ${c} and the missing start: $${c}\\left(\\sum_{i=0}^{${b}} ${r}^i - \\sum_{i=0}^{${a - 1}} ${r}^i\\right) = ${c}\\cdot\\frac{${r}^{${b + 1}} - ${r}^{${a}}}{${r - 1}} = ${ans.tex()}$`,
   });
 }

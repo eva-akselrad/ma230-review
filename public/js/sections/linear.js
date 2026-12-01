@@ -113,7 +113,8 @@ function nextTerms() {
 
 function valueAt() {
   const x = makeRec();
-  const n = int(6, 12);
+  let n = int(6, 12);
+  while (n > 4 && value(x, n) ** 2n >= 10n ** 12n) n--; // keep it short enough to type
   return num({
     prompt: `$${recTex(x)}$ for $k \\ge 2$. Find $a_{${n}}$. (Solve the recurrence first.)`,
     answer: value(x, n),

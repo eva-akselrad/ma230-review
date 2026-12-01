@@ -36,9 +36,13 @@ function sizes() {
   const A = n === 0 ? '\\varnothing' : `\\{${['a', 'b', 'c', 'd', 'e'].slice(0, n).join(', ')}\\}`;
   const steps = []; let s = n;
   for (let i = 0; i < depth; i++) { steps.push(`2^{${s}} = ${2 ** s}`); s = 2 ** s; }
+  let prev = BigInt(n); for (let i = 0; i < depth - 1; i++) prev = 2n ** prev;
+  const pw = (e) => (e >= 0n && e <= 64n ? 2n ** e : 0n);
   return num({
     prompt: `Let $A = ${A}$. How many elements does $${P('A', depth)}$ have?`,
     answer: size,
+    answerText: `$2^{${prev}}$`,
+    wrong: [[`2^{${prev + 1n}}`, pw(prev + 1n)], [`2^{${prev * 2n}}`, pw(prev * 2n)], [`${prev}^2`, prev * prev], [`2^{${prev - 1n}}`, pw(prev - 1n)], [`${2n * prev}`, 2n * prev]],
     explain: `$|\\mathcal{P}(X)| = 2^{|X|}$. Start with $|A| = ${n}$ and apply it ${depth} time${depth > 1 ? 's' : ''}: $${steps.join(',\\ ')}$.`,
   });
 }

@@ -1,8 +1,8 @@
-# MA230 Midterm 2 Review
+# MA230 Testing Initiative (Midterm 2 review)
 
 Endless practice for MA230 (Discrete Structures) Midterm 2, Chapters 5–6. Live at https://review.evaakselrad.com.
 
-Every question is generated on the spot, so you never run out. The app keeps you on one section until you've mastered it, then moves you to the next one in sheet order, mixing in the occasional review question from sections you've already finished.
+Portal-flavoured, original: a deadpan "Proctor" runs fourteen test chambers (voice lines in `public/js/ui/voice.js`). Every question is generated on the spot, so you never run out. The app keeps you on one section until you've mastered it, then moves you to the next one in sheet order, mixing in the occasional review question from sections you've already finished.
 
 ## Mastery
 
@@ -50,7 +50,7 @@ test/generators.test.mjs                  generates every question type hundreds
 
 ### Adding questions
 
-Each section module exports `kinds`: `{ name: { label, gen } }`. A generator returns a question built with the helpers in `js/core/q.js`: `mc`, `tf`, `multi`, `num`, `list`, `setInput`, `text`, `venn`, `order`. Add a kind and it joins the rotation and the mastery requirements automatically. To add a section, write a module and list it in `js/sections/index.js`.
+Each section module exports `kinds`: `{ name: { label, gen } }`. Typed answers are only ever plain whole numbers, comma lists, letters or bit strings; `num()` turns fractions, powers and 7+ digit answers into multiple choice automatically. A generator returns a question built with the helpers in `js/core/q.js`: `mc`, `tf`, `multi`, `num`, `list`, `setInput`, `text`, `venn`, `order`. Add a kind and it joins the rotation and the mastery requirements automatically. To add a section, write a module and list it in `js/sections/index.js`.
 
 Correctness is checked by brute force where possible: set statements are tried on all 256 Venn-region patterns, relation properties on a window of integers, equivalence classes by listing every string.
 

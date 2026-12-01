@@ -35,7 +35,11 @@ for (const sec of SECTIONS) {
         // The displayed answer must be accepted by the checker, where we can derive the raw input.
         if (typeof q.check !== 'function') fail(where, 'no check()', q);
         else if (!q.check(q.raw).ok) fail(where, `own answer rejected: ${q.raw}`, q);
-        else if (q.mode === 'number' && q.check(q.raw + '+1').ok) fail(where, 'checker accepts anything', q);
+        else if (q.mode === 'number' && q.check(String(BigInt(q.raw) + 1n)).ok) fail(where, 'checker accepts anything', q);
+        // Everything typed must be plain: digits, letters, spaces, commas, minus. Numbers at most 6 digits.
+        if (!/^[0-9a-z ,-]+$/i.test(q.raw)) fail(where, `answer needs special characters: ${q.raw}`, q);
+        if ((q.raw.match(/\d+/g) || []).some((d) => d.length > 6)) fail(where, `answer too long to type: ${q.raw}`, q);
+        if (/expression|\^/.test(q.placeholder || '') || /type an expression/i.test(q.prompt)) fail(where, 'prompt asks for an expression', q);
       } else if (q.type === 'venn') {
         if (!(q.answer > 0)) fail(where, 'empty venn answer', q);
       } else if (q.type === 'order') {

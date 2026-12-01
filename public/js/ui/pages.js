@@ -2,6 +2,7 @@
 import { block, esc } from '../core/math.js';
 import { SECTIONS } from '../sections/index.js';
 import { vennSVG, arrowsSVG } from './figures.js';
+import { CHAMBER } from './voice.js';
 import { status, overall, resetSection, resetAll, focusSection, RULES } from '../core/engine.js';
 
 export function mountSections(root) {
@@ -10,18 +11,19 @@ export function mountSections(root) {
   function draw() {
     const o = overall();
     const focus = focusSection();
-    summary.innerHTML = `<b>${o.done}</b> of ${o.total} mastered${focus ? `. Working on <a href="/?s=${focus.id}">${esc(focus.title)}</a>.` : '.'}`;
+    summary.innerHTML = `<b>${o.done}</b> of ${o.total} chambers complete${focus ? `. Currently testing: <a href="/?s=${focus.id}">${esc(focus.title)}</a>.` : '. The facility has nothing left to test you on.'}`;
     let lastCh = null;
     list.innerHTML = SECTIONS.map((s, i) => {
       const st = status(s.id);
       const head = s.chapter !== lastCh ? `<li class="ch-head"><h2>Chapter ${s.chapter}</h2></li>` : '';
       lastCh = s.chapter;
-      const state = st.mastered ? 'Mastered' : st.started ? `${Math.round(st.progress * 100)}%` : 'Not started';
+      const state = st.mastered ? 'Complete' : st.started ? `${Math.round(st.progress * 100)}%` : 'Untested';
       return `${head}<li class="sec${st.mastered ? ' is-mastered' : ''}${focus?.id === s.id ? ' is-focus' : ''}">
-        <span class="sec-num">${i + 1}</span>
+        <span class="sec-num">${String(i + 1).padStart(2, '0')}</span>
         <div class="sec-body">
           <h3><a href="/?s=${s.id}">${esc(s.title)}</a></h3>
           <p>${esc(s.blurb)}</p>
+          <p class="sec-quip">${esc(CHAMBER[s.id] || '')}</p>
           <p class="sec-meta">Sheet ${s.sheet.join(' & ')} · ${st.kindsTotal} question types${st.started ? ` · ${st.answered} answered, ${st.right} right` : ''}</p>
           <div class="bar"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
         </div>
@@ -32,14 +34,14 @@ export function mountSections(root) {
       </li>`;
     }).join('');
     list.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => {
-      if (confirm('Reset progress for this section?')) { resetSection(b.dataset.reset); draw(); }
+      if (confirm('Reset this chamber? Your progress here will be incinerated.')) { resetSection(b.dataset.reset); draw(); }
     }));
   }
   root.querySelector('[data-reset-all]')?.addEventListener('click', () => {
-    if (confirm('Erase all progress in every section?')) { resetAll(); draw(); }
+    if (confirm('Erase all progress in every chamber? The Proctor will pretend it never met you.')) { resetAll(); draw(); }
   });
   const rules = root.querySelector('[data-rules]');
-  if (rules) rules.textContent = `A section counts as mastered once you've answered at least ${RULES.minAnswered}, got ${RULES.windowRight} of your last ${RULES.window} right, are on a streak of ${RULES.streak}, and have gotten every question type right at least once.`;
+  if (rules) rules.textContent = `Testing protocol: a chamber is complete once you have answered at least ${RULES.minAnswered}, got ${RULES.windowRight} of your last ${RULES.window} right, are on a streak of ${RULES.streak}, and have gotten every question type right at least once. The protocol is not negotiable. The Proctor checked.`;
   draw();
 }
 

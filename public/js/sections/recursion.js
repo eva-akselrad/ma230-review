@@ -109,7 +109,9 @@ function closedForm() {
 
 function valueAt() {
   const rec = makeRec();
-  const n = rec.n0 + int(7, 12);
+  // Keep the answer short enough to type (under a million).
+  let n = rec.n0 + int(6, 10);
+  while (n > rec.n0 + 4 && closed(rec).at(n).n ** 2n >= 10n ** 12n) n--;
   const v = closed(rec).at(n);
   return num({
     prompt: `For $${recTex(rec)}$, find $a_{${n}}$. (Find a formula first; adding it up step by step is slow.)`,

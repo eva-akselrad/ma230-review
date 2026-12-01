@@ -3,6 +3,14 @@ import { md, block, esc } from '../core/math.js';
 import { nextQuestion, record, status, focusSection, setFocus, nextAfter, overall, RULES } from '../core/engine.js';
 import { SECTIONS, byId } from '../sections/index.js';
 import { figureHTML, vennSVG, bindVenn } from './figures.js';
+import { line, CHAMBER, TEXT } from './voice.js';
+
+const INPUT_HINT = {
+  number: 'Whole number. A minus sign is fine.',
+  list: 'Separate the numbers with commas or spaces.',
+  set: 'Separate elements with spaces. Type none for the empty set.',
+  text: 'Just the characters, no spaces needed.',
+};
 
 export function mountQuiz(root) {
   const params = new URLSearchParams(location.search);
@@ -23,14 +31,23 @@ export function mountQuiz(root) {
       const v = st.recent[i - (RULES.window - st.recent.length)];
       return `<span class="dot${v === true ? ' is-right' : v === false ? ' is-wrong' : ''}"></span>`;
     }).join('');
+    const idx = SECTIONS.indexOf(s);
+    const pad = (n) => String(n).padStart(2, '0');
     el.head.innerHTML = `
+      <div class="sign">
+        <div class="sign-num" aria-hidden="true">${pad(idx + 1)}<small>/${SECTIONS.length}</small></div>
+        <div class="sign-body">
+          <p class="sign-kicker">Test chamber ${pad(idx + 1)} · Chapter ${s.chapter} · Sheet ${s.sheet.length > 1 ? 'problems' : 'problem'} ${s.sheet.join(' & ')}</p>
+          <h1 class="qh-title">${esc(s.title)}</h1>
+          <ol class="sign-cells" aria-label="${o.done} of ${o.total} chambers complete">${SECTIONS.map((x, i) => `<li class="${status(x.id).mastered ? 'is-done' : ''}${i === idx ? ' is-here' : ''}" title="${i + 1}. ${esc(x.title)}"></li>`).join('')}</ol>
+        </div>
+      </div>
+      <p class="proctor"><span class="proctor-name">Proctor</span>${esc(CHAMBER[s.id] || '')}</p>
       <div class="qh-top">
-        <p class="qh-where">Chapter ${s.chapter} · Sheet ${s.sheet.length > 1 ? 'problems' : 'problem'} ${s.sheet.join(' & ')} · Section ${SECTIONS.indexOf(s) + 1} of ${SECTIONS.length}</p>
-        <label class="qh-switch"><span class="sr">Switch section</span>
-          <select data-switch>${SECTIONS.map((x, i) => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${i + 1}. ${esc(x.title)}${status(x.id).mastered ? ' ✓' : ''}</option>`).join('')}</select>
+        <label class="qh-switch"><span class="qh-switch-label">Change chamber</span>
+          <select data-switch>${SECTIONS.map((x, i) => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${pad(i + 1)}. ${esc(x.title)}${status(x.id).mastered ? ' (complete)' : ''}</option>`).join('')}</select>
         </label>
       </div>
-      <h1 class="qh-title"><span class="mark">${esc(s.title)}</span></h1>
       <div class="meter" aria-label="Mastery progress">
         <div class="meter-row">
           <span class="meter-label">Last ${RULES.window}</span>
@@ -41,7 +58,7 @@ export function mountQuiz(root) {
           <li class="${st.streak >= RULES.streak ? 'is-met' : ''}"><b>${st.streak}</b> in a row <span>/ ${RULES.streak}</span></li>
           <li class="${st.covered === st.kindsTotal ? 'is-met' : ''}"><b>${st.covered}</b> of ${st.kindsTotal} question types</li>
           <li class="${st.answered >= RULES.minAnswered ? 'is-met' : ''}"><b>${st.answered}</b> answered <span>/ ${RULES.minAnswered}</span></li>
-          <li class="meter-overall">${o.done} of ${o.total} sections mastered</li>
+          <li class="meter-overall">${o.done} of ${o.total} chambers complete</li>
         </ul>
         <div class="bar"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
       </div>`;
@@ -58,14 +75,15 @@ export function mountQuiz(root) {
 
   function renderAllDone() {
     el.card.innerHTML = `<div class="done">
-      <h2>Every section mastered.</h2>
-      <p>That's all fourteen. Pick any section to keep it fresh, or read through the <a href="/sheet">review sheet</a> with answers one more time.</p>
+      <h2>${esc(TEXT.allDone.title)}</h2>
+      <p>${esc(TEXT.allDone.body)}</p>
+      <p>Pick any chamber above to keep it fresh, or reread the <a href="/sheet">review sheet</a>.</p>
     </div>`;
   }
 
   function renderQuestion() {
     const s = byId[q.section];
-    const tag = q.review ? `<span class="tag">Review · ${esc(s.title)}</span>` : q.retry ? '<span class="tag tag-retry">Another try at this type</span>' : '';
+    const tag = q.review ? `<span class="tag">${esc(TEXT.reviewTag(s.title))}</span>` : q.retry ? `<span class="tag tag-retry">${esc(TEXT.retryTag)}</span>` : '';
     el.card.innerHTML = `
       <p class="q-meta"><span>${esc(q.kindLabel)}</span>${tag}</p>
       <div class="q-prompt">${block(q.prompt)}</div>
@@ -86,16 +104,16 @@ export function mountQuiz(root) {
       pickState = new Set();
       box.innerHTML = `<div class="choices${q.type === 'multi' ? ' is-multi' : ''}" role="${q.type === 'multi' ? 'group' : 'radiogroup'}">
         ${q.choices.map((c, i) => `<button type="button" class="choice" data-i="${i}" role="${q.type === 'multi' ? 'checkbox' : 'radio'}" aria-checked="false"><span class="key">${i + 1}</span><span class="choice-text">${md(c, { big: true })}</span></button>`).join('')}
-      </div>${q.type === 'multi' ? '<p class="hint">Select all that apply, then check.</p>' : ''}`;
+      </div>${q.type === 'multi' ? `<p class="hint">${esc(TEXT.multiHint)}</p>` : ''}`;
       box.querySelectorAll('.choice').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.i)));
     } else if (q.type === 'input') {
       box.innerHTML = `<form class="input-row" data-form>
         <input type="text" inputmode="${q.mode === 'number' || q.mode === 'list' ? 'text' : 'text'}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(q.placeholder || '')}" aria-label="Your answer">
-      </form><p class="hint" data-hint>${q.mode === 'number' ? 'Expressions work: <code>2^27 - 2</code>, <code>(3^7-1)/2</code>, <code>-3/2</code>.' : ''}</p>`;
+      </form><p class="hint" data-hint>${esc(INPUT_HINT[q.mode] || '')}</p>`;
       box.querySelector('[data-form]').addEventListener('submit', (e) => { e.preventDefault(); check(); });
     } else if (q.type === 'venn') {
       pickState = { mask: 0 };
-      box.innerHTML = `<div class="venn-wrap">${vennSVG(q.sets, 0, { interactive: true, label: 'Click regions to shade them' })}</div>`;
+      box.innerHTML = `<div class="venn-wrap">${vennSVG(q.sets, 0, { interactive: true, label: 'Click regions to shade them' })}</div><p class="hint">${esc(TEXT.vennHint)}</p>`;
       bindVenn(box, q.sets, () => pickState.mask, (m) => { pickState.mask = m; });
     } else if (q.type === 'order') {
       pickState = [];
@@ -107,7 +125,7 @@ export function mountQuiz(root) {
     const box = el.card.querySelector('[data-answer]');
     const placed = pickState;
     box.innerHTML = `<div class="order">
-      <ol class="order-built">${placed.map((i, k) => `<li><button type="button" class="step is-placed" data-k="${k}"><span class="key">${k + 1}</span><span class="choice-text">${md(q.steps[i], { big: true })}</span></button></li>`).join('') || '<li class="order-empty">Click the steps below in the right order.</li>'}</ol>
+      <ol class="order-built">${placed.map((i, k) => `<li><button type="button" class="step is-placed" data-k="${k}"><span class="key">${k + 1}</span><span class="choice-text">${md(q.steps[i], { big: true })}</span></button></li>`).join('') || `<li class="order-empty">${esc(TEXT.orderEmpty)}</li>`}</ol>
       <div class="order-pool">${q.steps.map((s, i) => (placed.includes(i) ? '' : `<button type="button" class="step" data-i="${i}"><span class="choice-text">${md(s, { big: true })}</span></button>`)).join('')}</div>
     </div>`;
     box.querySelectorAll('.order-pool .step').forEach((b) => b.addEventListener('click', () => { if (answered) return; placed.push(+b.dataset.i); drawOrder(); renderActions(); }));
@@ -129,14 +147,14 @@ export function mountQuiz(root) {
   function renderActions() {
     const box = el.card.querySelector('[data-actions]');
     if (answered) {
-      box.innerHTML = '<button type="button" class="btn btn-primary" data-next>Next question <kbd>Enter</kbd></button>';
+      box.innerHTML = `<button type="button" class="btn btn-primary" data-next>${TEXT.next} <kbd>Enter</kbd></button>`;
       box.querySelector('[data-next]').addEventListener('click', advance);
       box.querySelector('[data-next]').focus({ preventScroll: true });
       return;
     }
     const canCheck = q.type !== 'choice';
-    box.innerHTML = `${canCheck ? `<button type="button" class="btn btn-primary" data-check>Check <kbd>Enter</kbd></button>` : ''}
-      <button type="button" class="btn btn-quiet" data-giveup>Show me the answer</button>`;
+    box.innerHTML = `${canCheck ? `<button type="button" class="btn btn-primary" data-check>${TEXT.check} <kbd>Enter</kbd></button>` : ''}
+      <button type="button" class="btn btn-quiet" data-giveup>${TEXT.giveUp}</button>`;
     box.querySelector('[data-check]')?.addEventListener('click', check);
     box.querySelector('[data-giveup]').addEventListener('click', () => finish(false, { gaveUp: true }));
   }
@@ -153,7 +171,7 @@ export function mountQuiz(root) {
       const input = el.card.querySelector('input');
       if (!input.value.trim()) { input.focus(); return; }
       const res = q.check(input.value);
-      if (res.error) { el.card.querySelector('[data-hint]').innerHTML = `<span class="err">${esc(res.error)}</span>`; return; }
+      if (res.error) { el.card.querySelector('[data-hint]').innerHTML = `<span class="err">${esc(TEXT.unreadable)}</span>`; return; }
       return finish(res.ok, { note: res.note });
     }
     if (q.type === 'venn') return finish(pickState.mask === q.answer);
@@ -189,7 +207,8 @@ export function mountQuiz(root) {
     const fb = el.card.querySelector('[data-feedback]');
     fb.className = `q-feedback ${ok ? 'is-right' : 'is-wrong'}`;
     fb.innerHTML = `
-      <p class="fb-verdict">${ok ? 'Right.' : gaveUp ? 'Here\'s how it goes.' : 'Not quite.'}${note ? ` <span>${esc(note)}</span>` : ''}${!ok ? ' <span>A fresh version of this type comes back in two questions.</span>' : ''}</p>
+      <p class="fb-verdict">${ok ? 'Correct.' : gaveUp ? 'Assistance provided.' : 'Incorrect.'}</p>
+      <p class="proctor proctor-fb"><span class="proctor-name">Proctor</span>${esc(quip(ok, gaveUp))}${note ? ` ${esc(note)}` : ''}</p>
       ${answerBlock}
       <div class="fb-explain">${block(q.explain)}</div>`;
     renderActions();
@@ -197,18 +216,30 @@ export function mountQuiz(root) {
     if (justMastered && !q.review) celebrate(q.section);
   }
 
+  // The headline already says Correct/Incorrect, so drop it from the start of the Proctor's line.
+  const quip = (ok, gaveUp) => pickQuip(ok, gaveUp).replace(/^(Correct|Right|Incorrect|Wrong|No|Not quite)\.\s*/, '');
+  function pickQuip(ok, gaveUp) {
+    if (gaveUp) return line('gaveUp');
+    if (!ok) return line('wrong');
+    const st = status(q.section);
+    if (st.streak === 10) return line('streak10');
+    if (st.streak === 5) return line('streak5');
+    return line('right');
+  }
+
   function celebrate(id) {
     const s = byId[id];
     const st = status(id);
     const nxt = nextAfter(id);
     el.card.insertAdjacentHTML('beforeend', `<div class="mastered" role="status">
-      <p class="mastered-kicker">Section mastered</p>
+      <p class="mastered-kicker">Chamber complete</p>
       <h2>${esc(s.title)}</h2>
-      <p>${st.answered} answered, ${st.rightRecent} of your last ${RULES.window} right, every question type covered. It will still turn up now and then as review.</p>
-      ${nxt ? `<p>Up next: <strong>${esc(nxt.title)}</strong> (sheet ${nxt.sheet.join(' & ')}).</p>` : '<p>That was the last one.</p>'}
+      <p class="proctor"><span class="proctor-name">Proctor</span>${esc(line('mastered'))}</p>
+      <p>${st.answered} answered, ${st.rightRecent} of your last ${RULES.window} right, every question type covered. This chamber will reopen now and then for recall tests.</p>
+      ${nxt ? `<p>Next chamber: <strong>${esc(nxt.title)}</strong> (sheet ${nxt.sheet.join(' & ')}).</p>` : '<p>That was the last chamber.</p>'}
     </div>`);
     const btn = el.card.querySelector('[data-next]');
-    if (btn && nxt) btn.innerHTML = `Start ${esc(nxt.title)} <kbd>Enter</kbd>`;
+    if (btn && nxt) btn.innerHTML = `${esc(TEXT.proceed(nxt.title))} <kbd>Enter</kbd>`;
   }
 
   function advance() { next(); window.scrollTo({ top: Math.min(window.scrollY, root.offsetTop), behavior: 'instant' }); }
