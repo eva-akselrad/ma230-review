@@ -85,7 +85,7 @@ export function mountQuiz(root) {
     if (q.type === 'choice' || q.type === 'multi') {
       pickState = new Set();
       box.innerHTML = `<div class="choices${q.type === 'multi' ? ' is-multi' : ''}" role="${q.type === 'multi' ? 'group' : 'radiogroup'}">
-        ${q.choices.map((c, i) => `<button type="button" class="choice" data-i="${i}" role="${q.type === 'multi' ? 'checkbox' : 'radio'}" aria-checked="false"><span class="key">${i + 1}</span><span class="choice-text">${md(c)}</span></button>`).join('')}
+        ${q.choices.map((c, i) => `<button type="button" class="choice" data-i="${i}" role="${q.type === 'multi' ? 'checkbox' : 'radio'}" aria-checked="false"><span class="key">${i + 1}</span><span class="choice-text">${md(c, { big: true })}</span></button>`).join('')}
       </div>${q.type === 'multi' ? '<p class="hint">Select all that apply, then check.</p>' : ''}`;
       box.querySelectorAll('.choice').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.i)));
     } else if (q.type === 'input') {

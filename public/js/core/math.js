@@ -20,7 +20,7 @@ function prose(s) {
 }
 
 /** One line/paragraph of mixed text and math. */
-export function md(src) {
+export function md(src, { big = false } = {}) {
   if (src == null) return '';
   const out = [];
   const re = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g;
@@ -28,7 +28,7 @@ export function md(src) {
   while ((m = re.exec(src))) {
     out.push(prose(src.slice(last, m.index)));
     // Inline Σ / Π read better with limits above and below.
-    out.push(m[1] != null ? renderTex(m[1], true) : renderTex(/\\(sum|prod)\b/.test(m[2]) ? `\\displaystyle ${m[2]}` : m[2], false));
+    out.push(m[1] != null ? renderTex(m[1], true) : renderTex(big || /\\(sum|prod)\b/.test(m[2]) ? `\\displaystyle ${m[2]}` : m[2], false));
     last = re.lastIndex;
   }
   out.push(prose(src.slice(last)));
