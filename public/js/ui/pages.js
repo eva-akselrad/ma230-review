@@ -3,6 +3,7 @@ import { block, esc } from '../core/math.js';
 import { SECTIONS } from '../sections/index.js';
 import { vennSVG, arrowsSVG } from './figures.js';
 import { CHAMBER } from './voice.js';
+import { summary as gameSummary } from '../core/rewards.js';
 import { status, overall, resetSection, resetAll, focusSection, RULES } from '../core/engine.js';
 
 export function mountSections(root) {
@@ -33,6 +34,19 @@ export function mountSections(root) {
         </div>
       </li>`;
     }).join('');
+    const awards = root.querySelector('[data-awards]');
+    if (awards) {
+      const g = gameSummary();
+      const got = g.badges.filter((b) => b.at).length;
+      awards.innerHTML = `
+        <div class="awards-head">
+          <h2>Personnel file</h2>
+          <p><b>${g.xp.toLocaleString()}</b> test credits · Clearance <b>${g.level}</b>, ${esc(g.rank)} · best streak <b>${g.best}</b></p>
+          <div class="bar"><span style="width:${Math.round((g.into / g.span) * 100)}%"></span></div>
+          <p class="fine">${g.span - g.into} credits to clearance ${g.level + 1}. Achievements: ${got} of ${g.badges.length}.</p>
+        </div>
+        <ul class="awards">${g.badges.map((b) => `<li class="${b.at ? 'is-got' : ''}"><span class="award-icon" aria-hidden="true"></span><div><p class="award-name">${b.at ? esc(b.name) : 'Classified'}</p><p class="award-desc">${esc(b.desc)}</p></div></li>`).join('')}</ul>`;
+    }
     list.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => {
       if (confirm('Reset this chamber? Your progress here will be incinerated.')) { resetSection(b.dataset.reset); draw(); }
     }));

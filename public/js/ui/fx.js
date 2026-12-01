@@ -134,6 +134,77 @@ function streakBanner(n) {
   setTimeout(() => b.remove(), 1700);
 }
 
+/* ---------- Points, toasts, level-ups ---------- */
+function coin(combo = 1) {
+  if (!ready()) return;
+  const t = audio.currentTime + 0.12;
+  const top = 12 + Math.min(combo, 5) * 2;
+  note(hz(top), t, 0.09, 'square', 0.035);
+  note(hz(top + 5), t + 0.06, 0.16, 'square', 0.035);
+}
+function jingle() {
+  if (!ready()) return;
+  const t = audio.currentTime;
+  [[0, 0], [7, 0.1], [12, 0.2], [16, 0.3], [19, 0.3], [24, 0.42]].forEach(([s, d]) => note(hz(s), t + d, 0.5, 'triangle', 0.09));
+}
+function sparkle() {
+  if (!ready()) return;
+  const t = audio.currentTime;
+  [24, 28, 31, 36].forEach((s, i) => note(hz(s), t + i * 0.05, 0.25, 'sine', 0.05));
+}
+
+/** A number that floats up out of an element: "+30". */
+export function floatText(from, html, cls = '') {
+  if (!from) return;
+  const [x, y] = centerOf(from);
+  const f = document.createElement('div');
+  f.className = `fx-float ${cls}`;
+  f.setAttribute('aria-hidden', 'true');
+  f.innerHTML = html;
+  f.style.left = `${x}px`; f.style.top = `${y}px`;
+  document.body.append(f);
+  setTimeout(() => f.remove(), 1400);
+}
+
+export function points(from, { points, combo, speedBonus }) {
+  coin(combo);
+  floatText(from, `+${points}${combo > 1 ? `<small>×${combo}</small>` : ''}${speedBonus ? '<em>fast</em>' : ''}`, combo >= 5 ? 'is-max' : '');
+}
+
+let toastBox;
+export function toast(badge, delay = 0) {
+  setTimeout(() => {
+    if (!toastBox?.isConnected) {
+      toastBox = document.createElement('div');
+      toastBox.className = 'fx-toasts';
+      toastBox.setAttribute('role', 'status');
+      document.body.append(toastBox);
+    }
+    sparkle();
+    const t = document.createElement('div');
+    t.className = 'fx-toast';
+    t.innerHTML = `<span class="fx-toast-icon" aria-hidden="true"></span><div><p class="fx-toast-kicker">Achievement unlocked</p><p class="fx-toast-name">${badge.name}</p><p class="fx-toast-desc">${badge.desc}</p></div>`;
+    toastBox.append(t);
+    const r = t.getBoundingClientRect();
+    burst(r.left + 26, r.top + r.height / 2, { count: 18, power: 5, colors: [ORANGE, '#f6b27a', BLUE] });
+    setTimeout(() => { t.classList.add('is-out'); setTimeout(() => t.remove(), 400); }, 3600);
+  }, delay);
+}
+
+export function levelUp(level, rank) {
+  jingle();
+  const b = document.createElement('div');
+  b.className = 'fx-level';
+  b.setAttribute('role', 'status');
+  b.innerHTML = `<p class="fx-level-kicker">Clearance level up</p><p class="fx-level-num">${level}</p><p class="fx-level-rank">${rank}</p>`;
+  document.body.append(b);
+  const r = b.getBoundingClientRect();
+  setTimeout(() => {
+    burst(r.left + r.width / 2, r.top + r.height / 2, { count: 70, power: 11, colors: [ORANGE, BLUE, '#f6b27a', LIGHT_BLUE, WHITE] });
+  }, 200);
+  setTimeout(() => b.remove(), 2600);
+}
+
 /** Full-screen chamber-complete moment. Resolves when dismissed. */
 export function chamberComplete({ number, title, line, next }) {
   return new Promise((resolve) => {

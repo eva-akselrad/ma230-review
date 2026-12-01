@@ -442,4 +442,112 @@ kbd { border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: 
 .fx-card .btn { width: 100%; justify-content: center; }
 @media (max-width: 560px) { .fx-portal { width: 18vw; opacity: 0.7; } }
 
+/* ---------- HUD: credits, clearance, combo ---------- */
+.hud {
+  display: grid; grid-template-columns: auto 1fr auto; gap: var(--s4); align-items: center;
+  margin-top: var(--s3); padding: 10px var(--s4); background: var(--ink); color: #e9edf0; border-radius: var(--r);
+}
+.hud p { margin: 0; }
+.hud-credits { font: 400 13px/1.2 var(--mono); color: #9aa5af; white-space: nowrap; }
+.hud-credits b { font: 700 24px/1 var(--display); color: #fff; margin-right: 4px; display: inline-block; min-width: 2ch; }
+.hud-credits.is-counting b { color: #ffb26e; }
+.hud-level { font: 400 13px/1.3 var(--mono); color: #9aa5af; min-width: 0; }
+.hud-level b { color: #fff; font-weight: 500; }
+.hud-bar { display: block; height: 4px; margin-top: 6px; background: #343b42; border-radius: 2px; overflow: hidden; }
+.hud-bar span { display: block; height: 100%; background: linear-gradient(90deg, #4a9bf5, #ff9440); border-radius: 2px; transition: width 0.8s cubic-bezier(.2, 1.2, .4, 1); }
+.hud-combo { font: 700 26px/1 var(--display); color: #5f6a74; display: flex; align-items: baseline; gap: 4px; }
+.hud-combo span { font: 400 11px var(--mono); }
+.hud-combo.is-on { color: #4a9bf5; }
+.hud-combo.combo-3, .hud-combo.combo-4 { color: #ffb26e; }
+.hud-combo.combo-5 { color: #ff9440; text-shadow: 0 0 14px rgba(255, 148, 64, 0.55); }
+.hud-combo.is-bump { animation: fx-combo 0.6s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes fx-combo { 0% { transform: scale(0.6) rotate(-8deg); } 50% { transform: scale(1.6) rotate(4deg); } 100% { transform: none; } }
+@media (max-width: 520px) {
+  .hud { grid-template-columns: auto auto; }
+  .hud-level { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Floating "+30" */
+.fx-float {
+  position: fixed; z-index: 2002; pointer-events: none; transform: translate(-50%, -50%);
+  font: 700 34px/1 var(--display); color: var(--blue); white-space: nowrap;
+  text-shadow: 0 2px 0 #fff, 0 0 12px rgba(255, 255, 255, 0.9);
+  animation: fx-float 1.4s cubic-bezier(.2, .9, .3, 1) forwards;
+}
+.fx-float small { font-size: 0.6em; color: var(--orange); margin-left: 4px; }
+.fx-float em { display: block; font: 500 12px/1 var(--mono); color: var(--ink-2); text-align: center; font-style: normal; margin-top: 2px; }
+.fx-float.is-max { color: var(--orange); font-size: 44px; }
+@keyframes fx-float {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.5); }
+  15% { opacity: 1; transform: translate(-50%, -80%) scale(1.15); }
+  70% { opacity: 1; transform: translate(-50%, -190%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -240%) scale(0.95); }
+}
+
+/* Hot streak: the card's top edge turns into a moving blue/orange stripe */
+.q-card { position: relative; }
+.q-card.is-hot::before {
+  content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 5px; border-radius: var(--r) var(--r) 0 0;
+  background: linear-gradient(90deg, var(--blue), var(--orange), var(--blue), var(--orange));
+  background-size: 300% 100%; animation: fx-heat 1.6s linear infinite;
+}
+@keyframes fx-heat { to { background-position: 100% 0; } }
+
+/* Achievement toasts */
+.fx-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 2003; display: grid; gap: 10px; width: min(340px, calc(100vw - 32px)); }
+.fx-toast {
+  display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 6px;
+  background: var(--ink); color: #fff; border-left: 5px solid var(--orange);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.6);
+  animation: fx-toast-in 0.55s cubic-bezier(.2, 1.5, .4, 1);
+}
+.fx-toast.is-out { opacity: 0; transform: translateX(30px); transition: 0.35s; }
+.fx-toast-icon, .award-icon {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #fff 0 22%, transparent 23%), conic-gradient(var(--orange) 0 50%, #4a9bf5 0);
+}
+.fx-toast-icon { animation: fx-spin 0.9s cubic-bezier(.2, 1.2, .4, 1); }
+@keyframes fx-spin { from { transform: rotate(-200deg) scale(0.3); } to { transform: none; } }
+@keyframes fx-toast-in { from { opacity: 0; transform: translateX(60px) scale(0.9); } to { opacity: 1; transform: none; } }
+.fx-toast p { margin: 0; }
+.fx-toast-kicker { font: 400 11px/1.2 var(--mono); color: #ffb26e; }
+.fx-toast-name { font: 700 20px/1.15 var(--display); }
+.fx-toast-desc { font-size: 13px; color: #b6c0c9; }
+
+/* Level up */
+.fx-level {
+  position: fixed; left: 50%; top: 40%; z-index: 2001; pointer-events: none; text-align: center;
+  background: var(--ink); color: #fff; padding: 20px 34px 18px; border-radius: 8px;
+  border-top: 5px solid #4a9bf5; border-bottom: 5px solid var(--orange);
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.7);
+  animation: fx-level 2.6s cubic-bezier(.2, 1.3, .4, 1) forwards;
+}
+.fx-level p { margin: 0; }
+.fx-level-kicker { font: 400 12px/1 var(--mono); color: #9aa5af; }
+.fx-level-num { font: 700 84px/0.95 var(--display); background: linear-gradient(180deg, #8fc2ff, #4a9bf5 45%, #ff9440 55%, #ffc08a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fx-level-rank { font: 600 20px/1.2 var(--display); }
+@keyframes fx-level {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-6deg); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.12) rotate(2deg); }
+  25% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+  85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(0.95); }
+}
+
+/* Personnel file on the Chambers page */
+.awards-panel { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s4) var(--s5); margin-bottom: var(--s5); }
+.awards-panel:empty { display: none; }
+.awards-head h2 { font: 700 26px/1.1 var(--display); margin: 0 0 var(--s2); }
+.awards-head p { margin: 0 0 var(--s2); color: var(--ink-2); font-size: 16px; }
+.awards-head b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
+.awards-head .bar { max-width: 420px; margin-bottom: var(--s2); }
+.awards-head .bar span { background: linear-gradient(90deg, var(--blue), var(--orange)); }
+.awards { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2); }
+.awards li { display: flex; gap: var(--s3); align-items: center; padding: 10px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--panel-2); }
+.awards li:not(.is-got) { opacity: 0.55; }
+.awards li:not(.is-got) .award-icon { background: repeating-linear-gradient(45deg, var(--rule-2) 0 4px, var(--rule) 4px 8px); }
+.awards p { margin: 0; }
+.award-name { font: 700 17px/1.15 var(--display); }
+.award-desc { font-size: 13px; color: var(--ink-3); line-height: 1.35; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .fx-stamp { transform: rotate(-6deg); opacity: 1; } }

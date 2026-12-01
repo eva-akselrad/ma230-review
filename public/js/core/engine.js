@@ -37,6 +37,13 @@ export function importState(data) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
   document.dispatchEvent(new CustomEvent('ma230:progress'));
 }
+/** Credits, achievements and counters for the reward layer (see rewards.js). */
+export function gameState() {
+  state.game ||= { xp: 0, badges: {}, stats: {} };
+  state.game.badges ||= {};
+  return state.game;
+}
+export function saveGame() { save(); }
 export const hasProgress = () => Object.values(state.sections).some((s) => s.h?.length);
 
 function sec(id) {

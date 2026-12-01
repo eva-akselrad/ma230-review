@@ -5,6 +5,7 @@ import { SECTIONS, byId } from '../sections/index.js';
 import { figureHTML, vennSVG, bindVenn } from './figures.js';
 import { line, CHAMBER, TEXT } from './voice.js';
 import * as fx from './fx.js';
+import { scoreAnswer, summary, comboOf, rankOf } from '../core/rewards.js';
 import { soundOn, toggleSound } from './fx.js';
 
 const INPUT_HINT = {
@@ -22,7 +23,7 @@ export function mountQuiz(root) {
     head: root.querySelector('[data-q-head]'),
     card: root.querySelector('[data-q-card]'),
   };
-  let q = null, answered = false, pickState = null;
+  let q = null, answered = false, pickState = null, shownAt = 0, shownXp = null;
 
   function renderHead() {
     const s = focusSection();
@@ -44,6 +45,7 @@ export function mountQuiz(root) {
           <ol class="sign-cells" aria-label="${o.done} of ${o.total} chambers complete">${SECTIONS.map((x, i) => `<li class="${status(x.id).mastered ? 'is-done' : ''}${i === idx ? ' is-here' : ''}" title="${i + 1}. ${esc(x.title)}"></li>`).join('')}</ol>
         </div>
       </div>
+      ${hudHTML(st)}
       <p class="proctor"><span class="proctor-name">Proctor</span>${esc(CHAMBER[s.id] || '')}</p>
       <div class="qh-top">
         <button type="button" class="sound-btn" data-sound aria-pressed="${soundOn()}">Sound ${soundOn() ? 'on' : 'off'}</button>
@@ -73,6 +75,33 @@ export function mountQuiz(root) {
     });
   }
 
+  function hudHTML(st) {
+    const g = summary();
+    const combo = comboOf(st.streak);
+    return `<div class="hud">
+      <p class="hud-credits"><b data-xp>${(shownXp ?? g.xp).toLocaleString()}</b> test credits</p>
+      <p class="hud-level">Clearance <b>${g.level}</b> · ${esc(g.rank)}<span class="hud-bar"><span style="width:${Math.round((g.into / g.span) * 100)}%"></span></span></p>
+      <p class="hud-combo combo-${combo}${combo > 1 ? ' is-on' : ''}" title="Correct answers in a row raise the multiplier">×${combo}<span>combo</span></p>
+    </div>`;
+  }
+
+  /** Roll the credits number up to its new value. */
+  function countUp() {
+    const elx = el.head.querySelector('[data-xp]');
+    const to = summary().xp;
+    const from = shownXp ?? to;
+    shownXp = to;
+    if (!elx || from === to) return;
+    elx.parentElement.classList.add('is-counting');
+    const t0 = performance.now(), dur = 700;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      elx.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)).toLocaleString();
+      if (k < 1) requestAnimationFrame(step); else elx.parentElement.classList.remove('is-counting');
+    };
+    requestAnimationFrame(step);
+  }
+
   function next() {
     q = nextQuestion();
     answered = false;
@@ -100,6 +129,7 @@ export function mountQuiz(root) {
       <div class="q-actions" data-actions></div>
       <div class="q-feedback" data-feedback aria-live="polite"></div>`;
     renderAnswer();
+    shownAt = performance.now();
     renderActions();
     const first = el.card.querySelector('input, .choice, .step');
     if (first && matchMedia('(hover: hover)').matches) first.focus({ preventScroll: true });
@@ -192,6 +222,7 @@ export function mountQuiz(root) {
   function finish(ok, { gaveUp = false, note } = {}) {
     answered = true;
     const { justMastered } = record(q, ok);
+    const score = scoreAnswer({ q, ok, gaveUp, ms: performance.now() - shownAt });
     // Mark up the answer area
     if (q.type === 'choice' || q.type === 'multi') {
       const want = new Set(q.type === 'choice' ? [q.answer] : q.answer);
@@ -221,12 +252,15 @@ export function mountQuiz(root) {
       <div class="fb-explain">${block(q.explain)}</div>`;
     renderActions();
     renderHead();
-    reward(ok, gaveUp);
+    reward(ok, gaveUp, score);
     if (justMastered && !q.review) celebrate(q.section);
   }
 
   // The dopamine department.
-  function reward(ok, gaveUp) {
+  function reward(ok, gaveUp, score) {
+    countUp();
+    score.newBadges.forEach((b, i) => fx.toast(b, 900 + i * 700));
+    if (!ok) el.card.classList.remove('is-hot');
     const dots = el.head.querySelectorAll('.dots .dot');
     dots[dots.length - 1]?.classList.add('is-new');
     if (!ok) {
@@ -237,6 +271,10 @@ export function mountQuiz(root) {
     if (st.streak > 1) el.head.querySelector('.meter-stats li')?.classList.add('is-bump');
     const anchor = el.card.querySelector('.choice.is-right') || el.card.querySelector('.input-row input, svg.venn, .order-built') || el.card.querySelector('.fb-verdict');
     fx.correct(anchor, st.streak);
+    fx.points(anchor, score);
+    el.card.classList.toggle('is-hot', st.streak >= 5);
+    if (comboOf(st.streak) > comboOf(st.streak - 1)) el.head.querySelector('.hud-combo')?.classList.add('is-bump');
+    if (score.levelAfter > score.levelBefore) setTimeout(() => fx.levelUp(score.levelAfter, rankOf(score.levelAfter)), 500);
   }
 
   // The headline already says Correct/Incorrect, so drop it from the start of the Proctor's line.
@@ -292,6 +330,7 @@ export function mountQuiz(root) {
   // Progress loaded for a username: start again from that subject's current chamber.
   document.addEventListener('ma230:progress', function reload() {
     if (!root.isConnected) return document.removeEventListener('ma230:progress', reload);
+    shownXp = null;
     next();
   });
   next();
