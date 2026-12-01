@@ -350,4 +350,96 @@ kbd { border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: 
 /* 404 */
 .lost { padding: var(--s8) var(--s5); }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* ---------- Celebrations ---------- */
+.qh-top { justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.sound-btn { font: 400 13px/1 var(--mono); color: var(--ink-3); background: var(--panel); border: 1px solid var(--rule); border-radius: 3px; padding: 7px 9px; cursor: pointer; }
+.sound-btn:hover { color: var(--ink); border-color: var(--rule-2); }
+.sound-btn[aria-pressed="true"] { color: var(--blue); border-color: #b8d3f3; }
+
+.fx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2000; }
+
+/* Correct answer: the right choice pulses outward, the verdict pops in */
+.choice.is-right { position: relative; animation: fx-lift 0.45s cubic-bezier(.2, 1.4, .4, 1); }
+.choice.is-right::after {
+  content: ''; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--blue);
+  animation: fx-ring 0.7s ease-out forwards; pointer-events: none;
+}
+.choice.is-wrong { animation: fx-shake 0.35s; }
+@keyframes fx-lift { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
+@keyframes fx-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.08, 1.5); } }
+@keyframes fx-shake { 20% { transform: translateX(-5px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
+
+.q-feedback .fb-verdict { animation: fx-verdict 0.5s cubic-bezier(.2, 1.5, .4, 1) both; transform-origin: left center; }
+.q-feedback.is-right .fb-verdict { font-size: 32px; }
+.q-feedback .proctor-fb { animation: fx-rise 0.45s 0.12s ease-out both; }
+.q-feedback .fb-answer, .q-feedback .fb-explain { animation: fx-rise 0.45s 0.2s ease-out both; }
+@keyframes fx-verdict { from { opacity: 0; transform: scale(0.6) translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fx-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.q-card.fx-nudge { animation: fx-shake 0.35s; }
+
+/* The newest dot pops in; the streak counter bumps */
+.dots .dot.is-new { animation: fx-pop 0.5s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes fx-pop { 0% { transform: scale(0.2); } 60% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.meter-stats li.is-bump b { display: inline-block; animation: fx-pop 0.5s cubic-bezier(.2, 1.8, .4, 1); color: var(--blue); }
+.bar span { transition: width 0.7s cubic-bezier(.2, 1.2, .4, 1); }
+
+/* Streak milestone banner */
+.fx-streak {
+  position: fixed; left: 50%; top: 22%; z-index: 2001; pointer-events: none;
+  display: flex; align-items: baseline; gap: 10px; padding: 12px 22px;
+  background: var(--ink); color: #fff; border-radius: 6px; border-bottom: 4px solid var(--orange);
+  font: 700 22px/1 var(--display); box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.6);
+  animation: fx-streak 1.7s cubic-bezier(.2, 1.3, .4, 1) forwards;
+}
+.fx-streak b { font-size: 54px; color: var(--orange); }
+@keyframes fx-streak {
+  0% { opacity: 0; transform: translate(-50%, 20px) scale(0.6) rotate(-4deg); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.08) rotate(1deg); }
+  30% { transform: translate(-50%, 0) scale(1) rotate(0); }
+  80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -24px) scale(0.96); }
+}
+
+/* Newly completed chamber cell flips on */
+.sign-cells li.is-new { animation: fx-cell 0.9s 0.3s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes fx-cell { 0% { transform: scaleY(0.2); background: var(--orange); } 50% { transform: scaleY(2.2); } 100% { transform: none; } }
+
+/* Chamber complete: two portals open, the card stamps in */
+.fx-complete {
+  position: fixed; inset: 0; z-index: 1999; display: grid; place-items: center; padding: 24px;
+  background: rgba(17, 20, 23, 0); transition: background 0.35s;
+  font-family: var(--sans);
+}
+.fx-complete.is-in { background: rgba(17, 20, 23, 0.82); }
+.fx-complete.is-out { background: rgba(17, 20, 23, 0); }
+.fx-portal {
+  position: absolute; top: 50%; width: min(26vw, 220px); aspect-ratio: 1 / 2.1; border-radius: 50%;
+  border: 6px solid; transform: translateY(-50%) scaleY(0); transition: transform 0.55s cubic-bezier(.2, 1.4, .4, 1);
+}
+.fx-portal-blue { left: max(4vw, 12px); border-color: #4a9bf5; background: radial-gradient(ellipse at center, rgba(28, 104, 201, 0.55), rgba(28, 104, 201, 0.1) 65%); }
+.fx-portal-orange { right: max(4vw, 12px); border-color: #ff9440; background: radial-gradient(ellipse at center, rgba(227, 109, 18, 0.55), rgba(227, 109, 18, 0.1) 65%); transition-delay: 0.12s; }
+.fx-complete.is-in .fx-portal { transform: translateY(-50%) scaleY(1); }
+.fx-complete.is-out .fx-portal { transform: translateY(-50%) scaleY(0); transition-duration: 0.25s; transition-delay: 0s; }
+.fx-card {
+  position: relative; max-width: 460px; width: 100%; text-align: center;
+  background: var(--panel); border-radius: 8px; padding: 32px 28px 28px; border-top: 6px solid var(--blue);
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
+  transform: scale(0.7) translateY(30px); opacity: 0; transition: transform 0.5s 0.2s cubic-bezier(.2, 1.5, .4, 1), opacity 0.3s 0.2s;
+}
+.fx-complete.is-in .fx-card { transform: none; opacity: 1; }
+.fx-complete.is-out .fx-card { transform: scale(0.9); opacity: 0; transition-delay: 0s; transition-duration: 0.2s; }
+.fx-kicker { font: 400 13px/1 var(--mono); color: var(--ink-3); margin: 0 0 6px; }
+.fx-stamp {
+  display: inline-block; margin: 4px 0 12px; padding: 6px 16px 4px;
+  font: 700 40px/1 var(--display); color: var(--orange); border: 4px solid var(--orange); border-radius: 6px;
+  transform: rotate(-6deg) scale(2.4); opacity: 0;
+}
+.fx-complete.is-in .fx-stamp { animation: fx-stamp 0.45s 0.55s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+@keyframes fx-stamp { to { transform: rotate(-6deg) scale(1); opacity: 1; } }
+.fx-card h2 { font: 700 34px/1.05 var(--display); margin: 0 0 14px; }
+.fx-line { display: flex; gap: 10px; align-items: baseline; text-align: left; font: 400 14px/1.55 var(--mono); color: var(--ink-2); margin: 0 0 20px; }
+.fx-card .btn { width: 100%; justify-content: center; }
+@media (max-width: 560px) { .fx-portal { width: 18vw; opacity: 0.7; } }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .fx-stamp { transform: rotate(-6deg); opacity: 1; } }

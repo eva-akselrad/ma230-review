@@ -4,6 +4,8 @@ import { nextQuestion, record, status, focusSection, setFocus, nextAfter, overal
 import { SECTIONS, byId } from '../sections/index.js';
 import { figureHTML, vennSVG, bindVenn } from './figures.js';
 import { line, CHAMBER, TEXT } from './voice.js';
+import * as fx from './fx.js';
+import { soundOn, toggleSound } from './fx.js';
 
 const INPUT_HINT = {
   number: 'Whole number. A minus sign is fine.',
@@ -44,6 +46,7 @@ export function mountQuiz(root) {
       </div>
       <p class="proctor"><span class="proctor-name">Proctor</span>${esc(CHAMBER[s.id] || '')}</p>
       <div class="qh-top">
+        <button type="button" class="sound-btn" data-sound aria-pressed="${soundOn()}">Sound ${soundOn() ? 'on' : 'off'}</button>
         <label class="qh-switch"><span class="qh-switch-label">Change chamber</span>
           <select data-switch>${SECTIONS.map((x, i) => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${pad(i + 1)}. ${esc(x.title)}${status(x.id).mastered ? ' (complete)' : ''}</option>`).join('')}</select>
         </label>
@@ -63,6 +66,11 @@ export function mountQuiz(root) {
         <div class="bar"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
       </div>`;
     el.head.querySelector('[data-switch]').addEventListener('change', (e) => { setFocus(e.target.value); next(); });
+    el.head.querySelector('[data-sound]').addEventListener('click', (e) => {
+      const on = toggleSound();
+      e.currentTarget.textContent = `Sound ${on ? 'on' : 'off'}`;
+      e.currentTarget.setAttribute('aria-pressed', on);
+    });
   }
 
   function next() {
@@ -213,7 +221,22 @@ export function mountQuiz(root) {
       <div class="fb-explain">${block(q.explain)}</div>`;
     renderActions();
     renderHead();
+    reward(ok, gaveUp);
     if (justMastered && !q.review) celebrate(q.section);
+  }
+
+  // The dopamine department.
+  function reward(ok, gaveUp) {
+    const dots = el.head.querySelectorAll('.dots .dot');
+    dots[dots.length - 1]?.classList.add('is-new');
+    if (!ok) {
+      if (!gaveUp) { fx.wrong(); el.card.classList.remove('fx-nudge'); void el.card.offsetWidth; el.card.classList.add('fx-nudge'); }
+      return;
+    }
+    const st = status(q.section);
+    if (st.streak > 1) el.head.querySelector('.meter-stats li')?.classList.add('is-bump');
+    const anchor = el.card.querySelector('.choice.is-right') || el.card.querySelector('.input-row input, svg.venn, .order-built') || el.card.querySelector('.fb-verdict');
+    fx.correct(anchor, st.streak);
   }
 
   // The headline already says Correct/Incorrect, so drop it from the start of the Proctor's line.
@@ -231,10 +254,16 @@ export function mountQuiz(root) {
     const s = byId[id];
     const st = status(id);
     const nxt = nextAfter(id);
+    const mLine = line('mastered');
+    el.head.querySelectorAll('.sign-cells li')[SECTIONS.indexOf(s)]?.classList.add('is-new');
+    fx.chamberComplete({
+      number: String(SECTIONS.indexOf(s) + 1).padStart(2, '0'),
+      title: esc(s.title), line: esc(mLine), next: nxt ? esc(nxt.title) : null,
+    }).then(() => { if (root.isConnected && answered) advance(); });
     el.card.insertAdjacentHTML('beforeend', `<div class="mastered" role="status">
       <p class="mastered-kicker">Chamber complete</p>
       <h2>${esc(s.title)}</h2>
-      <p class="proctor"><span class="proctor-name">Proctor</span>${esc(line('mastered'))}</p>
+      <p class="proctor"><span class="proctor-name">Proctor</span>${esc(mLine)}</p>
       <p>${st.answered} answered, ${st.rightRecent} of your last ${RULES.window} right, every question type covered. This chamber will reopen now and then for recall tests.</p>
       ${nxt ? `<p>Next chamber: <strong>${esc(nxt.title)}</strong> (sheet ${nxt.sheet.join(' & ')}).</p>` : '<p>That was the last chamber.</p>'}
     </div>`);
