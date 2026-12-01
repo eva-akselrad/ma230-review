@@ -107,8 +107,8 @@ export function mountQuiz(root) {
     const box = el.card.querySelector('[data-answer]');
     const placed = pickState;
     box.innerHTML = `<div class="order">
-      <ol class="order-built">${placed.map((i, k) => `<li><button type="button" class="step is-placed" data-k="${k}"><span class="key">${k + 1}</span><span>${md(q.steps[i])}</span></button></li>`).join('') || '<li class="order-empty">Click the steps below in the right order.</li>'}</ol>
-      <div class="order-pool">${q.steps.map((s, i) => (placed.includes(i) ? '' : `<button type="button" class="step" data-i="${i}">${md(s)}</button>`)).join('')}</div>
+      <ol class="order-built">${placed.map((i, k) => `<li><button type="button" class="step is-placed" data-k="${k}"><span class="key">${k + 1}</span><span class="choice-text">${md(q.steps[i], { big: true })}</span></button></li>`).join('') || '<li class="order-empty">Click the steps below in the right order.</li>'}</ol>
+      <div class="order-pool">${q.steps.map((s, i) => (placed.includes(i) ? '' : `<button type="button" class="step" data-i="${i}"><span class="choice-text">${md(s, { big: true })}</span></button>`)).join('')}</div>
     </div>`;
     box.querySelectorAll('.order-pool .step').forEach((b) => b.addEventListener('click', () => { if (answered) return; placed.push(+b.dataset.i); drawOrder(); renderActions(); }));
     box.querySelectorAll('.order-built .step').forEach((b) => b.addEventListener('click', () => { if (answered) return; placed.splice(+b.dataset.k, 1); drawOrder(); renderActions(); }));
