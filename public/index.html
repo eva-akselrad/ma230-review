@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-sm-manual>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · MA230 Midterm 2 Review</title>
+<meta name="description" content="Endless practice for MA230 Midterm 2 (Chapters 5–6): sums, induction, recurrences, sets, functions, countability, relations.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Syne:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/vendor/stage-menu.css">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">MA230 <span>Midterm 2 review</span></a>
+    <nav class="top-links" aria-label="Pages">
+      <a href="/" aria-current="page">Practice</a>
+      <a href="/sections">Sections</a>
+      <a href="/sheet">Review sheet</a>
+    </nav>
+    <button class="sm-toggle" type="button" data-sm-open aria-label="Open menu"><span></span><span></span><span></span></button>
+  </header>
+
+  <main class="wrap" data-view="quiz">
+    <section class="q-head" data-q-head></section>
+    <article class="q-card" data-q-card>
+      <p class="loading">Loading questions…</p>
+    </article>
+
+    <details class="formulas">
+      <summary>Formulas from class</summary>
+      <div data-md>
+        $$\sum_{i=m}^{n} a_i = a_m + a_{m+1} + \cdots + a_n$$
+
+        $$\sum_{i=0}^{n} r^i = 1 + r + \cdots + r^n = \frac{r^{n+1} - 1}{r - 1} \quad (r \ne 1)$$
+
+        $$\sum_{i=1}^{n} i = 1 + 2 + \cdots + n = \frac{n(n+1)}{2}$$
+
+        $$2 + 4 + \cdots + 2n = n^2 + n \qquad 1 + 2 + 2^2 + \cdots + 2^n = 2^{n+1} - 1$$
+      </div>
+    </details>
+
+    <p class="keys">Keys: <kbd>1</kbd>–<kbd>9</kbd> pick an answer, <kbd>Enter</kbd> checks and moves on.</p>
+  </main>
+
+  <nav class="sm-menu" aria-label="Menu">
+    <button class="sm-close" type="button" data-sm-close aria-label="Close menu"><span></span><span></span></button>
+    <ul class="sm-links">
+      <li><a href="/">Practice</a></li>
+      <li><a href="/sections">Sections</a></li>
+      <li><a href="/sheet">Review sheet</a></li>
+    </ul>
+    <div class="sm-foot">
+      <p class="sm-label">MA230 · Discrete Structures</p>
+      <p>Midterm 2: Thursday, December 3</p>
+    </div>
+  </nav>
+
+  <script src="/vendor/stage-menu.js" defer></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

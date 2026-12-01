@@ -1,0 +1,94 @@
+// SVG figures: Venn diagrams (static or clickable) and arrow diagrams for functions.
+const NS = 'http://www.w3.org/2000/svg';
+let uid = 0;
+
+const CIRCLES = {
+  2: [{ x: 150, y: 125, r: 78, n: 'A', lx: 92, ly: 50 }, { x: 250, y: 125, r: 78, n: 'B', lx: 308, ly: 50 }],
+  3: [{ x: 160, y: 108, r: 72, n: 'A', lx: 92, ly: 40 }, { x: 240, y: 108, r: 72, n: 'B', lx: 308, ly: 40 }, { x: 200, y: 172, r: 72, n: 'C', lx: 200, ly: 262 }],
+};
+const BOX = { x: 14, y: 12, w: 372, h: 256 };
+
+/** Which region (bitmask of sets) a point is in. */
+function regionAt(n, px, py) {
+  let r = 0;
+  CIRCLES[n].forEach((c, i) => { if ((px - c.x) ** 2 + (py - c.y) ** 2 <= c.r * c.r) r |= 1 << i; });
+  return r;
+}
+
+function regionGroup(n, r, id, cls) {
+  // Intersection of included circles via nested clip-paths; excluded circles cut out by a mask.
+  const inc = CIRCLES[n].map((c, i) => (r & (1 << i) ? i : -1)).filter((i) => i >= 0);
+  const exc = CIRCLES[n].map((c, i) => (r & (1 << i) ? -1 : i)).filter((i) => i >= 0);
+  let inner = `<rect class="${cls}" x="${BOX.x}" y="${BOX.y}" width="${BOX.w}" height="${BOX.h}" mask="url(#${id}-m${r})"/>`;
+  for (const i of inc) inner = `<g clip-path="url(#${id}-c${i})">${inner}</g>`;
+  const mask = `<mask id="${id}-m${r}" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="280"><rect x="0" y="0" width="400" height="280" fill="#fff"/>${exc.map((i) => { const c = CIRCLES[n][i]; return `<circle cx="${c.x}" cy="${c.y}" r="${c.r}" fill="#000"/>`; }).join('')}</mask>`;
+  return { mask, inner: `<g data-region="${r}">${inner}</g>` };
+}
+
+export function vennSVG(n, mask, { interactive = false, label = 'Venn diagram' } = {}) {
+  const id = `v${++uid}`;
+  const defs = CIRCLES[n].map((c, i) => `<clipPath id="${id}-c${i}"><circle cx="${c.x}" cy="${c.y}" r="${c.r}"/></clipPath>`).join('');
+  const regs = Array.from({ length: 1 << n }, (_, r) => regionGroup(n, r, id, 'venn-fill'));
+  const svg = `<svg class="venn${interactive ? ' is-interactive' : ''}" viewBox="0 0 400 280" role="img" aria-label="${label}">
+    <defs>${defs}${regs.map((g) => g.mask).join('')}</defs>
+    <g class="venn-regions">${regs.map((g, r) => g.inner.replace('<g data-region', `<g class="venn-region${mask & (1 << r) ? ' is-on' : ''}" data-region`)).join('')}</g>
+    <rect class="venn-box" x="${BOX.x}" y="${BOX.y}" width="${BOX.w}" height="${BOX.h}" rx="10"/>
+    ${CIRCLES[n].map((c) => `<circle class="venn-ring" cx="${c.x}" cy="${c.y}" r="${c.r}"/>`).join('')}
+    ${CIRCLES[n].map((c) => `<text class="venn-label" x="${c.lx}" y="${c.ly}">${c.n}</text>`).join('')}
+    <text class="venn-u" x="${BOX.x + 12}" y="${BOX.y + BOX.h - 12}">U</text>
+  </svg>`;
+  return svg;
+}
+
+/** Make a Venn SVG inside `host` clickable. onChange(mask) after each toggle. */
+export function bindVenn(host, n, getMask, setMask) {
+  const svg = host.querySelector('svg.venn');
+  const pt = (e) => {
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const m = svg.getScreenCTM(); if (!m) return null;
+    const q = p.matrixTransform(m.inverse());
+    if (q.x < BOX.x || q.x > BOX.x + BOX.w || q.y < BOX.y || q.y > BOX.y + BOX.h) return null;
+    return regionAt(n, q.x, q.y);
+  };
+  const paint = () => svg.querySelectorAll('.venn-region').forEach((g) => g.classList.toggle('is-on', !!(getMask() & (1 << +g.dataset.region))));
+  svg.addEventListener('click', (e) => {
+    const r = pt(e); if (r == null || svg.classList.contains('is-locked')) return;
+    setMask(getMask() ^ (1 << r)); paint();
+  });
+  svg.addEventListener('pointermove', (e) => {
+    const r = pt(e);
+    svg.querySelectorAll('.venn-region').forEach((g) => g.classList.toggle('is-hover', r != null && +g.dataset.region === r));
+  });
+  svg.addEventListener('pointerleave', () => svg.querySelectorAll('.venn-region').forEach((g) => g.classList.remove('is-hover')));
+  return paint;
+}
+
+/** Arrow diagram for f: X -> Y. */
+export function arrowsSVG({ X, Y, f }) {
+  const rows = Math.max(X.length, Y.length);
+  const H = 40 + rows * 44;
+  const yAt = (i, len) => 20 + (H - 40) * ((i + 0.5) / len);
+  const lx = 90, rx = 310;
+  const id = `a${++uid}`;
+  const arrows = X.map((x, i) => {
+    const j = Y.indexOf(f[x]);
+    const y1 = yAt(i, X.length), y2 = yAt(j, Y.length);
+    return `<line class="arrow" x1="${lx + 14}" y1="${y1}" x2="${rx - 15}" y2="${y2}" marker-end="url(#${id}-h)"/>`;
+  }).join('');
+  return `<svg class="arrows" viewBox="0 0 400 ${H + 24}" role="img" aria-label="Arrow diagram of f">
+    <defs><marker id="${id}-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="arrow-head"/></marker></defs>
+    <ellipse class="arrows-set" cx="${lx}" cy="${H / 2}" rx="44" ry="${H / 2 - 4}"/>
+    <ellipse class="arrows-set" cx="${rx}" cy="${H / 2}" rx="44" ry="${H / 2 - 4}"/>
+    <text class="arrows-name" x="${lx}" y="${H + 18}">X</text><text class="arrows-name" x="${rx}" y="${H + 18}">Y</text>
+    ${arrows}
+    ${X.map((x, i) => `<circle class="dot" cx="${lx + 10}" cy="${yAt(i, X.length)}" r="3.5"/><text class="arrows-el" x="${lx - 8}" y="${yAt(i, X.length) + 5}" text-anchor="end">${x}</text>`).join('')}
+    ${Y.map((y, j) => `<circle class="dot" cx="${rx - 10}" cy="${yAt(j, Y.length)}" r="3.5"/><text class="arrows-el" x="${rx + 8}" y="${yAt(j, Y.length) + 5}">${y}</text>`).join('')}
+  </svg>`;
+}
+
+export function figureHTML(fig) {
+  if (!fig) return '';
+  if (fig.type === 'venn') return `<figure class="fig">${vennSVG(fig.sets, fig.mask)}</figure>`;
+  if (fig.type === 'arrows') return `<figure class="fig">${arrowsSVG(fig)}</figure>`;
+  return '';
+}
