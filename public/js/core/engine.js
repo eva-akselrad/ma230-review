@@ -20,7 +20,24 @@ let state = load();
 function load() {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+const listeners = new Set();
+function save() {
+  state.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  listeners.forEach((fn) => fn(state));
+}
+
+/** Called after every change; the sync module uses this to upload. */
+export function onSave(fn) { listeners.add(fn); }
+export function exportState() { return JSON.parse(JSON.stringify(state)); }
+/** Replace all progress (e.g. with a saved copy loaded by username). Does not trigger onSave. */
+export function importState(data) {
+  state = { ...blank(), ...(data || {}) };
+  retry = [];
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  document.dispatchEvent(new CustomEvent('ma230:progress'));
+}
+export const hasProgress = () => Object.values(state.sections).some((s) => s.h?.length);
 
 function sec(id) {
   if (!state.sections[id]) state.sections[id] = { h: [], kinds: {}, mastered: null };

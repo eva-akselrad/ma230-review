@@ -13,7 +13,7 @@ A section is mastered when all of these hold (see `RULES` in `public/js/core/eng
 - the last 5 in a row right
 - every question type in the section answered right at least once
 
-A missed question type comes back (as a new variant) two questions later. Progress is stored in `localStorage`.
+A missed question type comes back (as a new variant) two questions later. Progress is stored in `localStorage`, and optionally on the server under a username (no password, on purpose): `src/worker.js` serves `GET`/`PUT /api/progress/<name>` from the `PROGRESS` KV namespace, and `public/js/core/sync.js` uploads a second after each answer and pulls the newer copy on load.
 
 ## Sections
 

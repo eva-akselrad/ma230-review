@@ -260,5 +260,10 @@ export function mountQuiz(root) {
     }
   }
   document.addEventListener('keydown', onKey);
+  // Progress loaded for a username: start again from that subject's current chamber.
+  document.addEventListener('ma230:progress', function reload() {
+    if (!root.isConnected) return document.removeEventListener('ma230:progress', reload);
+    next();
+  });
   next();
 }

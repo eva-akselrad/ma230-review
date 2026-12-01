@@ -1,13 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Static site: everything is served from public/, no server code.
+  // Static site in public/, plus a tiny API for saving progress by username (/api/*).
   "name": "ma230-review",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
   },
+  "kv_namespaces": [
+    { "binding": "PROGRESS", "id": "a511951b7a2a41c9b7b59e87218e6a0b" }
+  ],
+  "observability": { "enabled": true },
   "routes": [
     { "pattern": "review.evaakselrad.com", "custom_domain": true }
   ]

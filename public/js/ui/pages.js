@@ -40,6 +40,10 @@ export function mountSections(root) {
   root.querySelector('[data-reset-all]')?.addEventListener('click', () => {
     if (confirm('Erase all progress in every chamber? The Proctor will pretend it never met you.')) { resetAll(); draw(); }
   });
+  document.addEventListener('ma230:progress', function redraw() {
+    if (!root.isConnected) return document.removeEventListener('ma230:progress', redraw);
+    draw();
+  });
   const rules = root.querySelector('[data-rules]');
   if (rules) rules.textContent = `Testing protocol: a chamber is complete once you have answered at least ${RULES.minAnswered}, got ${RULES.windowRight} of your last ${RULES.window} right, are on a streak of ${RULES.streak}, and have gotten every question type right at least once. The protocol is not negotiable. The Proctor checked.`;
   draw();
