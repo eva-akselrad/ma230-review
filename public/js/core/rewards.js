@@ -1,6 +1,6 @@
 // Points, combo multiplier, clearance levels and achievements. Saved with the rest of the progress.
 import { gameState, saveGame, status, overall } from './engine.js';
-import { SECTIONS } from '../sections/index.js';
+import { courseById } from '../sections/index.js';
 
 export const RANKS = [
   'Test Subject (Provisional)', 'Test Subject', 'Adequate Specimen', 'Promising Specimen',
@@ -34,7 +34,10 @@ export const BADGES = [
   { id: 'chamber1', name: 'Chamber Cleared', desc: 'Complete a test chamber.' },
   { id: 'ch5', name: 'Chapter 5 Survivor', desc: 'Complete every Chapter 5 chamber.' },
   { id: 'ch6', name: 'Chapter 6 Survivor', desc: 'Complete every Chapter 6 chamber.' },
-  { id: 'all', name: 'Uncountable', desc: 'Complete all fourteen chambers.' },
+  { id: 'all', name: 'Uncountable', desc: 'Complete all fourteen Midterm 2 chambers.' },
+  { id: 'logicGroup', name: 'Logically Valid', desc: 'Complete every Logic chamber of the final.' },
+  { id: 'countingGroup', name: 'It All Adds Up', desc: 'Complete every Counting & probability chamber of the final.' },
+  { id: 'final', name: 'Final Boss', desc: 'Complete all sixteen Final chambers.' },
   { id: 'night', name: 'Night Shift', desc: 'Answer correctly between midnight and 5 a.m.' },
   { id: 'unassisted', name: 'No Assistance Required', desc: 'Answer 30 in a row without asking for help.' },
 ];
@@ -95,11 +98,14 @@ export function scoreAnswer({ q, ok, gaveUp, ms }) {
   const levelAfter = levelOf(g.xp);
   if (levelAfter >= 5) award('level5');
 
-  const done = SECTIONS.filter((x) => status(x.id).mastered);
-  if (done.length >= 1) award('chamber1');
-  if (SECTIONS.filter((x) => x.chapter === 5).every((x) => status(x.id).mastered)) award('ch5');
-  if (SECTIONS.filter((x) => x.chapter === 6).every((x) => status(x.id).mastered)) award('ch6');
-  if (overall().done === SECTIONS.length) award('all');
+  const allDone = (course, filter = () => true) => courseById[course].sections.filter(filter).every((x) => status(x.id, course).mastered);
+  if (['midterm2', 'final'].some((c) => overall(c).done >= 1)) award('chamber1');
+  if (allDone('midterm2', (x) => x.group === 'Chapter 5')) award('ch5');
+  if (allDone('midterm2', (x) => x.group === 'Chapter 6')) award('ch6');
+  if (allDone('midterm2')) award('all');
+  if (allDone('final', (x) => x.group === 'Logic')) award('logicGroup');
+  if (allDone('final', (x) => x.group === 'Counting & probability')) award('countingGroup');
+  if (allDone('final')) award('final');
 
   saveGame();
   return { points, base, combo, speedBonus, xp: g.xp, levelBefore, levelAfter, newBadges };

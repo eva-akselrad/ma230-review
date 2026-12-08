@@ -1,5 +1,6 @@
 // Progress, mastery, and choosing the next question. Everything lives in localStorage.
-import { SECTIONS, byId } from '../sections/index.js';
+// Progress is kept per course (Midterm 2, Final); credits and achievements are shared.
+import { COURSES, courseById, DEFAULT_COURSE } from '../sections/index.js';
 import { weighted, pick, chance } from './rng.js';
 
 const KEY = 'ma230-review:v1';
@@ -14,11 +15,23 @@ export const RULES = {
 };
 const REVIEW_CHANCE = 0.15; // share of questions pulled from sections you've already mastered
 
-function blank() { return { sections: {}, focus: null, total: 0 }; }
-let state = load();
+function blank() { return { courses: {}, course: DEFAULT_COURSE, total: 0 }; }
 
+/** Older saves kept one course's sections at the top level: that was Midterm 2. */
+function migrate(s) {
+  const out = { ...blank(), ...(s || {}) };
+  if (out.sections) {
+    out.courses = { ...out.courses, midterm2: { sections: out.sections, focus: out.focus ?? null } };
+    delete out.sections; delete out.focus;
+    out.course = DEFAULT_COURSE;
+  }
+  if (!courseById[out.course]) out.course = DEFAULT_COURSE;
+  return out;
+}
+
+let state = load();
 function load() {
-  try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
+  try { return migrate(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { return blank(); }
 }
 const listeners = new Set();
 function save() {
@@ -32,7 +45,7 @@ export function onSave(fn) { listeners.add(fn); }
 export function exportState() { return JSON.parse(JSON.stringify(state)); }
 /** Replace all progress (e.g. with a saved copy loaded by username). Does not trigger onSave. */
 export function importState(data) {
-  state = { ...blank(), ...(data || {}) };
+  state = migrate(data);
   retry = [];
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
   document.dispatchEvent(new CustomEvent('ma230:progress'));
@@ -44,16 +57,33 @@ export function gameState() {
   return state.game;
 }
 export function saveGame() { save(); }
-export const hasProgress = () => Object.values(state.sections).some((s) => s.h?.length);
+export const hasProgress = () => Object.values(state.courses).some((c) => Object.values(c.sections || {}).some((s) => s.h?.length));
 
-function sec(id) {
-  if (!state.sections[id]) state.sections[id] = { h: [], kinds: {}, mastered: null };
-  return state.sections[id];
+/* ---------- Courses ---------- */
+export const currentCourse = () => courseById[state.course];
+export const sections = () => currentCourse().sections;
+export const sectionById = (id) => currentCourse().byId[id];
+export function setCourse(id) {
+  if (!courseById[id] || id === state.course) return;
+  state.course = id; retry = []; lastKind = null;
+  save();
+}
+function cs(courseId = state.course) {
+  state.courses[courseId] ||= { sections: {}, focus: null };
+  state.courses[courseId].sections ||= {};
+  return state.courses[courseId];
 }
 
-export function status(id) {
-  const s = state.sections[id] || { h: [], kinds: {}, mastered: null };
-  const kinds = Object.keys(byId[id].kinds);
+function sec(id) {
+  const c = cs();
+  if (!c.sections[id]) c.sections[id] = { h: [], kinds: {}, mastered: null };
+  return c.sections[id];
+}
+
+/** Status of a section in the current course (or another course with courseId). */
+export function status(id, courseId = state.course) {
+  const s = cs(courseId).sections[id] || { h: [], kinds: {}, mastered: null };
+  const kinds = Object.keys(courseById[courseId].byId[id].kinds);
   const recent = s.h.slice(-RULES.window);
   let streak = 0;
   for (let i = s.h.length - 1; i >= 0 && s.h[i][1]; i--) streak++;
@@ -90,10 +120,11 @@ function meetsMastery(id) {
 
 /** The section you're working on: your chosen one, else the first not yet mastered. */
 export function focusSection() {
-  if (state.focus && byId[state.focus]) return byId[state.focus];
-  return SECTIONS.find((s) => !state.sections[s.id]?.mastered) || null;
+  const c = cs();
+  if (c.focus && sectionById(c.focus)) return sectionById(c.focus);
+  return sections().find((s) => !c.sections[s.id]?.mastered) || null;
 }
-export function setFocus(id) { state.focus = id && byId[id] ? id : null; save(); }
+export function setFocus(id) { cs().focus = id && sectionById(id) ? id : null; save(); }
 
 let lastKind = null;
 let retry = []; // [{ section, kind, due }]: missed types come back two questions later
@@ -104,16 +135,17 @@ export function nextQuestion() {
   const focus = focusSection();
   if (!focus) return null;
   state.total = (state.total || 0) + 1;
+  const c = cs();
 
   // A missed type comes back soon, but never twice in a row, so other types still get their turn.
   const due = lastWasRetry ? -1 : retry.findIndex((r) => r.due <= state.total);
   lastWasRetry = false;
   if (due >= 0) {
     const r = retry.splice(due, 1)[0];
-    if (byId[r.section]) { lastWasRetry = true; return build(byId[r.section], r.kind, { retry: true, review: r.section !== focus.id }); }
+    if (sectionById(r.section)) { lastWasRetry = true; return build(sectionById(r.section), r.kind, { retry: true, review: r.section !== focus.id }); }
   }
 
-  const mastered = SECTIONS.filter((s) => s.id !== focus.id && state.sections[s.id]?.mastered);
+  const mastered = sections().filter((s) => s.id !== focus.id && c.sections[s.id]?.mastered);
   if (mastered.length && chance(REVIEW_CHANCE)) {
     const s = pick(mastered);
     return build(s, pick(Object.keys(s.kinds)), { review: true });
@@ -151,19 +183,23 @@ export function record(q, ok) {
   if (!s.mastered && meetsMastery(q.section)) {
     s.mastered = Date.now();
     justMastered = true;
-    if (state.focus === q.section) state.focus = null;
+    if (cs().focus === q.section) cs().focus = null;
   }
   save();
   return { justMastered };
 }
 
-export function resetSection(id) { delete state.sections[id]; if (state.focus === id) state.focus = null; save(); }
-export function resetAll() { state = blank(); retry = []; save(); }
-export function overall() {
-  const done = SECTIONS.filter((s) => state.sections[s.id]?.mastered).length;
-  return { done, total: SECTIONS.length };
+export function resetSection(id) { const c = cs(); delete c.sections[id]; if (c.focus === id) c.focus = null; save(); }
+/** Erase progress in the current course only. Credits and achievements stay. */
+export function resetCourse() { state.courses[state.course] = { sections: {}, focus: null }; retry = []; save(); }
+export function resetAll() { const course = state.course; state = blank(); state.course = course; retry = []; save(); }
+export function overall(courseId = state.course) {
+  const c = courseById[courseId];
+  const done = c.sections.filter((s) => cs(courseId).sections[s.id]?.mastered).length;
+  return { done, total: c.sections.length };
 }
 export function nextAfter(id) {
-  const i = SECTIONS.findIndex((s) => s.id === id);
-  return SECTIONS.slice(i + 1).concat(SECTIONS.slice(0, i)).find((s) => !state.sections[s.id]?.mastered) || null;
+  const list = sections();
+  const i = list.findIndex((s) => s.id === id);
+  return list.slice(i + 1).concat(list.slice(0, i)).find((s) => !cs().sections[s.id]?.mastered) || null;
 }

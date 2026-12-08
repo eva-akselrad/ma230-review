@@ -86,8 +86,58 @@ export function arrowsSVG({ X, Y, f }) {
   </svg>`;
 }
 
+/**
+ * Logic circuit for a formula tree of and/or/not over named inputs (see core/logic.js).
+ * Inputs on the left, output S on the right; gates drawn as AND / OR / NOT shapes.
+ * Every leaf gets its own input row, so a variable used twice appears twice.
+ */
+export function circuitSVG(f) {
+  f = JSON.parse(JSON.stringify(f)); // shared sub-trees would collide in the layout map
+  const COL = 96, ROW = 48, PAD = 28, X0 = 44;
+  const level = (n) => (n.op === 'var' ? 0 : 1 + Math.max(level(n.a), n.b ? level(n.b) : 0));
+  let leaf = 0;
+  const L = new Map(); // node -> { x, y, lvl }
+  (function place(n) {
+    if (n.op === 'var') { L.set(n, { x: X0, y: PAD + leaf++ * ROW, lvl: 0 }); return; }
+    place(n.a); if (n.b) place(n.b);
+    const lvl = level(n);
+    const y = n.b ? (L.get(n.a).y + L.get(n.b).y) / 2 : L.get(n.a).y;
+    L.set(n, { x: X0 + 40 + lvl * COL, y, lvl });
+  })(f);
+  const D = level(f);
+  const W = X0 + 40 + D * COL + 70, H = PAD * 2 + Math.max(leaf - 1, 0) * ROW;
+  const outPt = (n) => { const { x, y } = L.get(n); return n.op === 'var' ? [x + 9, y] : [x + 20, y]; };
+  const wires = [], parts = [];
+  const wire = ([x1, y1], [x2, y2]) => {
+    const mx = Math.min(Math.max(x1 + 10, x2 - 22), x2 - 4);
+    wires.push(`<path class="wire" d="M${x1} ${y1} H${mx} V${y2} H${x2}"/>`);
+  };
+  (function draw(n) {
+    const { x, y } = L.get(n);
+    if (n.op === 'var') {
+      parts.push(`<text class="c-in" x="${x - 4}" y="${y + 5}" text-anchor="end">${n.n}</text><circle class="c-dot" cx="${x + 6}" cy="${y}" r="3"/>`);
+      return;
+    }
+    if (n.op === 'and') parts.push(`<path class="gate" d="M${x - 22} ${y - 17} H${x + 2} A17 17 0 0 1 ${x + 2} ${y + 17} H${x - 22} Z"/><text class="c-lbl" x="${x - 4}" y="${y + 4}">AND</text>`);
+    if (n.op === 'or') parts.push(`<path class="gate" d="M${x - 24} ${y - 17} Q${x - 4} ${y - 17} ${x + 20} ${y} Q${x - 4} ${y + 17} ${x - 24} ${y + 17} Q${x - 13} ${y} ${x - 24} ${y - 17} Z"/><text class="c-lbl" x="${x - 4}" y="${y + 4}">OR</text>`);
+    if (n.op === 'not') parts.push(`<path class="gate" d="M${x - 18} ${y - 13} L${x + 10} ${y} L${x - 18} ${y + 13} Z"/><circle class="gate" cx="${x + 15}" cy="${y}" r="4.5"/>`);
+    if (n.op === 'not') wire(outPt(n.a), [x - 18, y]);
+    else {
+      const inX = x - (n.op === 'or' ? 18 : 22);
+      wire(outPt(n.a), [inX, y - 8]);
+      wire(outPt(n.b), [inX, y + 8]);
+    }
+    draw(n.a); if (n.b) draw(n.b);
+  })(f);
+  const [ox, oy] = outPt(f);
+  wires.push(`<path class="wire" d="M${ox} ${oy} H${ox + 28}"/>`);
+  parts.push(`<text class="c-in" x="${ox + 34}" y="${oy + 5}">S</text>`);
+  return `<svg class="circuit" viewBox="0 0 ${W + 10} ${H}" role="img" aria-label="Logic circuit">${wires.join('')}${parts.join('')}</svg>`;
+}
+
 export function figureHTML(fig) {
   if (!fig) return '';
+  if (fig.type === 'circuit') return `<figure class="fig fig-wide">${circuitSVG(fig.f)}</figure>`;
   if (fig.type === 'venn') return `<figure class="fig">${vennSVG(fig.sets, fig.mask)}</figure>`;
   if (fig.type === 'arrows') return `<figure class="fig">${arrowsSVG(fig)}</figure>`;
   return '';

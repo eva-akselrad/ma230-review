@@ -1,6 +1,7 @@
 // Runs every question generator many times and checks the questions are well-formed and self-consistent.
 // node test/generators.test.mjs [runsPerKind]
-import { SECTIONS } from '../public/js/sections/index.js';
+import { COURSES } from '../public/js/sections/index.js';
+const SECTIONS = COURSES.flatMap((c) => c.sections.map((s) => ({ ...s, id: `${c.id}/${s.id}` })));
 import { md } from '../public/js/core/math.js';
 
 const RUNS = Number(process.argv[2] || 300);
@@ -38,7 +39,7 @@ for (const sec of SECTIONS) {
         else if (q.mode === 'number' && q.check(String(BigInt(q.raw) + 1n)).ok) fail(where, 'checker accepts anything', q);
         // Everything typed must be plain: digits, letters, spaces, commas, minus. Numbers at most 6 digits.
         if (!/^[0-9a-z ,-]+$/i.test(q.raw)) fail(where, `answer needs special characters: ${q.raw}`, q);
-        if ((q.raw.match(/\d+/g) || []).some((d) => d.length > 6)) fail(where, `answer too long to type: ${q.raw}`, q);
+        if (q.mode !== 'text' && (q.raw.match(/\d+/g) || []).some((d) => d.length > 6)) fail(where, `answer too long to type: ${q.raw}`, q);
         if (/expression|\^/.test(q.placeholder || '') || /type an expression/i.test(q.prompt)) fail(where, 'prompt asks for an expression', q);
       } else if (q.type === 'venn') {
         if (!(q.answer > 0)) fail(where, 'empty venn answer', q);

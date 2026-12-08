@@ -77,6 +77,20 @@ export const CHAMBER = {
   countability: 'Some infinities are bigger than others. The facility has filed this under "not our problem."',
   relations: 'Reflexive, symmetric, transitive. Three properties. Most relations manage one.',
   equivalence: 'Strings are grouped by what they have in common, which is more than most test subjects manage.',
+  // Final exam chambers
+  logic: 'Every statement here is either true or false. The facility wishes the same could be said of its test subjects.',
+  boolean: 'Build a circuit from a truth table. If it catches fire, that was not one of the rows.',
+  quantifiers: 'For all test subjects, there exists a question they get wrong. Prove the Proctor wrong.',
+  arguments: 'An argument can sound convincing and still be invalid. The Proctor has heard many of them, mostly about deadlines.',
+  divisibility: 'a divides b means b = ak for some integer k. Everything else in this chamber is just paperwork.',
+  divmod: 'Division with a remainder. The remainder must be between 0 and d − 1. The facility is very strict about this.',
+  rational: 'Some numbers can be written as fractions. Others refuse. Respect their boundaries.',
+  sequences: 'Find the pattern, write the formula, add it all up. The sequence does not care how you feel about it.',
+  intervals: 'Square brackets include the endpoint. Round ones do not. Entire grades have been lost over this.',
+  multiples: 'How many multiples of six live in the three digits? The facility counted. You will too.',
+  multiplication: 'Four letters, three digits, an alarming number of license plates. Multiply responsibly.',
+  inclusion: 'Students chose courses. Some chose several. Some chose none, which the Proctor respects.',
+  probability: 'An urn is chosen at random. A ball is drawn. You are asked where it came from. This is called Bayes, not detective work.',
 };
 
 export const TEXT = {

@@ -30,6 +30,37 @@ function setup(sheet = chance(0.3)) {
 }
 const intro = ({ k, L, inv }) => `Let $S = \\{${Array.from({ length: k }, (_, i) => i).join(', ')}\\}^${L}$, the strings of length ${L} using ${Array.from({ length: k }, (_, i) => i).join(', ')}. For $s, t \\in S$, $s\\,R\\,t$ iff ${inv.d}.`;
 
+/* The final's version: S = {0,1,2}^4 grouped by digit sum (nine classes). */
+const S4 = strings(3, 4);
+const sum4 = (s) => [...s].reduce((a, c) => a + +c, 0);
+const INTRO4 = 'Let $S = \\{0, 1, 2\\}^4$ and $x\\,R\\,y$ iff the sum of the digits of $x$ equals the sum of the digits of $y$.';
+export const final4Kinds = {
+  classCount4: { label: 'How many classes in {0,1,2}⁴', gen: () => num({
+    prompt: `${INTRO4} How many distinct equivalence classes does $R$ have?`, answer: 9,
+    explain: 'Digit sums of four digits from $\\{0,1,2\\}$ range from $0$ ($0000$) to $8$ ($2222$), and every value in between occurs: $9$ classes.',
+  }) },
+  classSize4: { label: 'Class sizes in {0,1,2}⁴', gen: () => {
+    const s = int(0, 8);
+    const members = S4.filter((x) => sum4(x) === s);
+    return num({
+      prompt: `${INTRO4} How many strings are in the class of strings with digit sum ${s}?`, answer: members.length,
+      explain: `${members.length <= 10 ? `$\\{${members.join(', ')}\\}$: ` : ''}${members.length} strings. All nine sizes: $1, 4, 10, 16, 19, 16, 10, 4, 1$, which add to $81 = 3^4$.`,
+    });
+  } },
+  classList4: { label: 'List a class in {0,1,2}⁴', gen: () => {
+    const s = pick([0, 1, 2, 6, 7, 8]);
+    const members = S4.filter((x) => sum4(x) === s);
+    const near = S4.filter((x) => Math.abs(sum4(x) - s) === 1);
+    const show = (xs) => `$\\{${xs.join(', ')}\\}$`;
+    const wrong = [show(members.slice(1)), show([...members, pick(near)]), show(S4.filter((x) => sum4(x) === (s < 4 ? s + 1 : s - 1)))];
+    if (members.length > 2) wrong.push(show(members.slice(0, -2)));
+    return mc({
+      prompt: `${INTRO4} Which is the equivalence class of strings with digit sum ${s}?`, answer: show(members), wrong,
+      explain: `Every string of four digits from $\\{0,1,2\\}$ whose digits add to ${s}: ${show(members)}.`,
+    });
+  } },
+};
+
 function numClasses() {
   const x = setup();
   const vals = [...x.classes.keys()].sort((a, b) => (a < b ? -1 : 1));

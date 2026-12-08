@@ -1,6 +1,6 @@
-# MA230 Testing Initiative (Midterm 2 review)
+# MA230 Testing Initiative (Midterm 2 and Final review)
 
-Endless practice for MA230 (Discrete Structures) Midterm 2, Chapters 5–6. Live at https://review.evaakselrad.com.
+Endless practice for MA230 (Discrete Structures): the **Final exam** (16 chambers, the default) and **Midterm 2** (14 chambers, Chapters 5–6). Each course keeps its own progress; credits and achievements are shared. Courses live in `public/js/sections/index.js`; final-only generators are in `public/js/sections/final/`. Worked sheets: `/final-sheet` and `/sheet`. Live at https://review.evaakselrad.com.
 
 Portal-flavoured, original: a deadpan "Proctor" runs fourteen test chambers (voice lines in `public/js/ui/voice.js`). Every question is generated on the spot, so you never run out. The app keeps you on one section until you've mastered it, then moves you to the next one in sheet order, mixing in the occasional review question from sections you've already finished.
 

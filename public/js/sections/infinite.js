@@ -28,6 +28,9 @@ const BANK = [
   ['f: \\mathcal{P}(\\{1,2,3\\}) \\to \\{0,1,2,3\\},\\ f(S) = |S|', false, true, '$f(\\{1\\}) = f(\\{2\\})$', 'sets of each size 0 to 3 exist'],
   ['f: \\mathbb{R} \\to \\mathbb{R},\\ f(x) = e^x', true, false, '$e^x$ is strictly increasing', '$e^x > 0$, so $-1$ is missed'],
   ['f: \\mathbb{Z}^+ \\to \\mathbb{Z}^+,\\ f(n) = n + 1', true, false, '$a + 1 = b + 1 \\Rightarrow a = b$', '$1$ is not $n + 1$ for a positive $n$'],
+  ['f: \\mathbb{Z} \\to \\mathbb{Z},\\ f(n) = 4n - 5', true, false, '$4a - 5 = 4b - 5 \\Rightarrow a = b$', '$0 = 4n - 5$ needs $n = 5/4 \\notin \\mathbb{Z}$'],
+  ['g: \\mathbb{R} \\to \\mathbb{R},\\ g(x) = 4x - 5', true, true, '$4a - 5 = 4b - 5 \\Rightarrow a = b$', 'given $y$, take $x = (y + 5)/4$'],
+  ['h: \\mathbb{R}^+ \\to \\mathbb{R}^+,\\ h(x) = \\sqrt{x}', true, true, '$\\sqrt{a} = \\sqrt{b} \\Rightarrow a = b$ (square both sides)', 'given $y > 0$, take $x = y^2 > 0$'],
   ['f: \\mathbb{Z} \\to \\mathbb{Z},\\ f(n) = -n', true, true, '$-a = -b \\Rightarrow a = b$', 'given $m$, take $n = -m$'],
   [`v: ${S01} \\to ${Z0},\\ v(s) = \\text{value of } s \\text{ in binary}`, false, true, '$v(1) = v(01) = 1$', 'every $n$ has a binary representation'],
 ];

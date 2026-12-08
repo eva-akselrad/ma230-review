@@ -1,7 +1,7 @@
 // The practice view: one question at a time, feedback, mastery meter, auto-advance.
 import { md, block, esc } from '../core/math.js';
-import { nextQuestion, record, status, focusSection, setFocus, nextAfter, overall, RULES } from '../core/engine.js';
-import { SECTIONS, byId } from '../sections/index.js';
+import { nextQuestion, record, status, focusSection, setFocus, nextAfter, overall, RULES, sections, sectionById, setCourse, currentCourse } from '../core/engine.js';
+import { COURSES } from '../sections/index.js';
 import { figureHTML, vennSVG, bindVenn } from './figures.js';
 import { line, CHAMBER, TEXT } from './voice.js';
 import * as fx from './fx.js';
@@ -17,7 +17,8 @@ const INPUT_HINT = {
 
 export function mountQuiz(root) {
   const params = new URLSearchParams(location.search);
-  if (params.has('s') && byId[params.get('s')]) setFocus(params.get('s'));
+  if (params.has('c')) setCourse(params.get('c'));
+  if (params.has('s') && sectionById(params.get('s'))) setFocus(params.get('s'));
 
   const el = {
     head: root.querySelector('[data-q-head]'),
@@ -34,15 +35,16 @@ export function mountQuiz(root) {
       const v = st.recent[i - (RULES.window - st.recent.length)];
       return `<span class="dot${v === true ? ' is-right' : v === false ? ' is-wrong' : ''}"></span>`;
     }).join('');
-    const idx = SECTIONS.indexOf(s);
+    const idx = sections().indexOf(s);
     const pad = (n) => String(n).padStart(2, '0');
     el.head.innerHTML = `
+      ${courseTabs()}
       <div class="sign">
-        <div class="sign-num" aria-hidden="true">${pad(idx + 1)}<small>/${SECTIONS.length}</small></div>
+        <div class="sign-num" aria-hidden="true">${pad(idx + 1)}<small>/${sections().length}</small></div>
         <div class="sign-body">
-          <p class="sign-kicker">Test chamber ${pad(idx + 1)} · Chapter ${s.chapter} · Sheet ${s.sheet.length > 1 ? 'problems' : 'problem'} ${s.sheet.join(' & ')}</p>
+          <p class="sign-kicker">${esc(currentCourse().title)} · Test chamber ${pad(idx + 1)} · ${esc(s.group)} · Sheet ${s.sheet.length > 1 ? 'problems' : 'problem'} ${s.sheet.join(' & ')}</p>
           <h1 class="qh-title">${esc(s.title)}</h1>
-          <ol class="sign-cells" aria-label="${o.done} of ${o.total} chambers complete">${SECTIONS.map((x, i) => `<li class="${status(x.id).mastered ? 'is-done' : ''}${i === idx ? ' is-here' : ''}" title="${i + 1}. ${esc(x.title)}"></li>`).join('')}</ol>
+          <ol style="grid-template-columns: repeat(${sections().length}, 1fr)" class="sign-cells" aria-label="${o.done} of ${o.total} chambers complete">${sections().map((x, i) => `<li class="${status(x.id).mastered ? 'is-done' : ''}${i === idx ? ' is-here' : ''}" title="${i + 1}. ${esc(x.title)}"></li>`).join('')}</ol>
         </div>
       </div>
       ${hudHTML(st)}
@@ -50,7 +52,7 @@ export function mountQuiz(root) {
       <div class="qh-top">
         <button type="button" class="sound-btn" data-sound aria-pressed="${soundOn()}">Sound ${soundOn() ? 'on' : 'off'}</button>
         <label class="qh-switch"><span class="qh-switch-label">Change chamber</span>
-          <select data-switch>${SECTIONS.map((x, i) => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${pad(i + 1)}. ${esc(x.title)}${status(x.id).mastered ? ' (complete)' : ''}</option>`).join('')}</select>
+          <select data-switch>${sections().map((x, i) => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${pad(i + 1)}. ${esc(x.title)}${status(x.id).mastered ? ' (complete)' : ''}</option>`).join('')}</select>
         </label>
       </div>
       <div class="meter" aria-label="Mastery progress">
@@ -67,12 +69,27 @@ export function mountQuiz(root) {
         </ul>
         <div class="bar"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
       </div>`;
+    el.head.querySelectorAll('[data-course]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.course === currentCourse().id) return;
+      setCourse(b.dataset.course);
+      const u = new URL(location.href); u.searchParams.set('c', b.dataset.course); u.searchParams.delete('s');
+      history.replaceState(history.state, '', u);
+      next();
+    }));
     el.head.querySelector('[data-switch]').addEventListener('change', (e) => { setFocus(e.target.value); next(); });
     el.head.querySelector('[data-sound]').addEventListener('click', (e) => {
       const on = toggleSound();
       e.currentTarget.textContent = `Sound ${on ? 'on' : 'off'}`;
       e.currentTarget.setAttribute('aria-pressed', on);
     });
+  }
+
+  function courseTabs() {
+    const c = currentCourse();
+    return `<div class="course-tabs" role="tablist" aria-label="Course">${COURSES.map((x) => {
+      const o = overall(x.id);
+      return `<button type="button" role="tab" class="course-tab${x.id === c.id ? ' is-on' : ''}" aria-selected="${x.id === c.id}" data-course="${x.id}"><b>${esc(x.title)}</b><span>${esc(x.subtitle)} · ${o.done}/${o.total}</span></button>`;
+    }).join('')}</div>`;
   }
 
   function hudHTML(st) {
@@ -119,7 +136,7 @@ export function mountQuiz(root) {
   }
 
   function renderQuestion() {
-    const s = byId[q.section];
+    const s = sectionById(q.section);
     const tag = q.review ? `<span class="tag">${esc(TEXT.reviewTag(s.title))}</span>` : q.retry ? `<span class="tag tag-retry">${esc(TEXT.retryTag)}</span>` : '';
     el.card.innerHTML = `
       <p class="q-meta"><span>${esc(q.kindLabel)}</span>${tag}</p>
@@ -289,13 +306,13 @@ export function mountQuiz(root) {
   }
 
   function celebrate(id) {
-    const s = byId[id];
+    const s = sectionById(id);
     const st = status(id);
     const nxt = nextAfter(id);
     const mLine = line('mastered');
-    el.head.querySelectorAll('.sign-cells li')[SECTIONS.indexOf(s)]?.classList.add('is-new');
+    el.head.querySelectorAll('.sign-cells li')[sections().indexOf(s)]?.classList.add('is-new');
     fx.chamberComplete({
-      number: String(SECTIONS.indexOf(s) + 1).padStart(2, '0'),
+      number: String(sections().indexOf(s) + 1).padStart(2, '0'),
       title: esc(s.title), line: esc(mLine), next: nxt ? esc(nxt.title) : null,
     }).then(() => { if (root.isConnected && answered) advance(); });
     el.card.insertAdjacentHTML('beforeend', `<div class="mastered" role="status">

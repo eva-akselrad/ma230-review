@@ -1,28 +1,39 @@
 // Sections overview and the review sheet page.
 import { block, esc } from '../core/math.js';
-import { SECTIONS } from '../sections/index.js';
-import { vennSVG, arrowsSVG } from './figures.js';
+import { COURSES } from '../sections/index.js';
+import { vennSVG, arrowsSVG, circuitSVG } from './figures.js';
+import { V, NOT, AND, OR } from '../core/logic.js';
 import { CHAMBER } from './voice.js';
 import { summary as gameSummary } from '../core/rewards.js';
-import { status, overall, resetSection, resetAll, focusSection, RULES } from '../core/engine.js';
+import { status, overall, resetSection, resetCourse, focusSection, RULES, sections, currentCourse, setCourse } from '../core/engine.js';
 
 export function mountSections(root) {
+  const tabs = root.querySelector('[data-course-tabs]');
+  const params = new URLSearchParams(location.search);
+  if (params.has('c')) setCourse(params.get('c'));
+  function renderTabs() {
+    if (!tabs) return;
+    const c = currentCourse();
+    tabs.innerHTML = COURSES.map((x) => { const o = overall(x.id); return `<button type="button" role="tab" class="course-tab${x.id === c.id ? ' is-on' : ''}" aria-selected="${x.id === c.id}" data-course="${x.id}"><b>${esc(x.title)}</b><span>${esc(x.subtitle)} · ${o.done}/${o.total}</span></button>`; }).join('');
+    tabs.querySelectorAll('[data-course]').forEach((b) => b.addEventListener('click', () => { setCourse(b.dataset.course); draw(); }));
+  }
   const list = root.querySelector('[data-list]');
   const summary = root.querySelector('[data-summary]');
   function draw() {
     const o = overall();
     const focus = focusSection();
-    summary.innerHTML = `<b>${o.done}</b> of ${o.total} chambers complete${focus ? `. Currently testing: <a href="/?s=${focus.id}">${esc(focus.title)}</a>.` : '. The facility has nothing left to test you on.'}`;
+    summary.innerHTML = `<b>${o.done}</b> of ${o.total} chambers complete${focus ? `. Currently testing: <a href="/?c=${currentCourse().id}&s=${focus.id}">${esc(focus.title)}</a>.` : '. The facility has nothing left to test you on.'}`;
     let lastCh = null;
-    list.innerHTML = SECTIONS.map((s, i) => {
+    renderTabs();
+    list.innerHTML = sections().map((s, i) => {
       const st = status(s.id);
-      const head = s.chapter !== lastCh ? `<li class="ch-head"><h2>Chapter ${s.chapter}</h2></li>` : '';
-      lastCh = s.chapter;
+      const head = s.group !== lastCh ? `<li class="ch-head"><h2>${esc(s.group)}</h2></li>` : '';
+      lastCh = s.group;
       const state = st.mastered ? 'Complete' : st.started ? `${Math.round(st.progress * 100)}%` : 'Untested';
       return `${head}<li class="sec${st.mastered ? ' is-mastered' : ''}${focus?.id === s.id ? ' is-focus' : ''}">
         <span class="sec-num">${String(i + 1).padStart(2, '0')}</span>
         <div class="sec-body">
-          <h3><a href="/?s=${s.id}">${esc(s.title)}</a></h3>
+          <h3><a href="/?c=${currentCourse().id}&s=${s.id}">${esc(s.title)}</a></h3>
           <p>${esc(s.blurb)}</p>
           <p class="sec-quip">${esc(CHAMBER[s.id] || '')}</p>
           <p class="sec-meta">Sheet ${s.sheet.join(' & ')} · ${st.kindsTotal} question types${st.started ? ` · ${st.answered} answered, ${st.right} right` : ''}</p>
@@ -52,7 +63,7 @@ export function mountSections(root) {
     }));
   }
   root.querySelector('[data-reset-all]')?.addEventListener('click', () => {
-    if (confirm('Erase all progress in every chamber? The Proctor will pretend it never met you.')) { resetAll(); draw(); }
+    if (confirm(`Erase all progress in the ${currentCourse().title} chambers? Credits and achievements stay. The Proctor will pretend it never met you.`)) { resetCourse(); draw(); }
   });
   document.addEventListener('ma230:progress', function redraw() {
     if (!root.isConnected) return document.removeEventListener('ma230:progress', redraw);
@@ -71,6 +82,11 @@ export function renderMarkdown(root) {
     n.dataset.done = '1';
   });
   root.querySelectorAll('[data-venn]').forEach((n) => { n.innerHTML = vennSVG(+n.dataset.sets, +n.dataset.venn); });
+  root.querySelectorAll('[data-circuit]').forEach((n) => {
+    // Final sheet 2(b): (P ∧ Q ∧ R) ∨ (P ∧ ¬Q ∧ R) ∨ (¬P ∧ ¬Q ∧ R)
+    const and3 = (a, b, c) => AND(AND(a, b), c);
+    n.innerHTML = circuitSVG(OR(OR(and3(V('P'), V('Q'), V('R')), and3(V('P'), NOT(V('Q')), V('R'))), and3(NOT(V('P')), NOT(V('Q')), V('R'))));
+  });
   root.querySelectorAll('[data-arrows]').forEach((n) => {
     n.innerHTML = arrowsSVG({ X: ['a', 'b', 'c', 'd'], Y: ['e', 'f', 'g'], f: { a: 'f', b: 'g', c: 'e', d: 'f' } });
   });
