@@ -112,6 +112,110 @@ function multRule() {
   return num({ prompt: it.q, answer: it.a, explain: it.e });
 }
 
+/* ---------- Possibility trees ---------- */
+const countOf = (seq, x) => seq.filter((s) => s === x).length;
+
+/** Every way a process can unfold: extend until stop(seq) says it's over. Returns { leaves, root }. */
+function grow(alpha, stop, outcome) {
+  const leaves = [];
+  function build(seq) {
+    if (seq.length && stop(seq)) { leaves.push(seq); return { label: seq[seq.length - 1], leaf: outcome(seq), children: [] }; }
+    const kids = alpha.map((a) => build([...seq, a]));
+    return seq.length ? { label: seq[seq.length - 1], children: kids } : { label: '', children: kids };
+  }
+  const root = build([]);
+  return { leaves, root };
+}
+
+/** Scenarios that come up in possibility-tree problems. */
+function scenario(big) {
+  const kind = pick(big ? ['series', 'twoInRow', 'coins'] : ['series', 'twoInRow', 'coins', 'twoInRow']);
+  if (kind === 'series') {
+    const k = big ? pick([3, 3, 4]) : 2;
+    const g = grow(['A', 'B'], (s) => countOf(s, 'A') === k || countOf(s, 'B') === k, (s) => `${s[s.length - 1]} wins`);
+    return { ...g, kind, k, unit: 'game', who: (s) => s[s.length - 1],
+      text: `Teams A and B play until one of them has won ${k} games (a best-of-${2 * k - 1} series).` };
+  }
+  if (kind === 'twoInRow') {
+    const t = big ? 4 : 3;
+    const stop = (s) => (s.length >= 2 && s[s.length - 1] === s[s.length - 2]) || countOf(s, 'A') === t || countOf(s, 'B') === t;
+    const g = grow(['A', 'B'], stop, (s) => `${s[s.length - 1]} wins`);
+    return { ...g, kind, t, unit: 'game', who: (s) => s[s.length - 1],
+      text: `Teams A and B play each other repeatedly until one wins two games in a row or a total of ${t} games.` };
+  }
+  const n = big ? 5 : 4;
+  const stop = (s) => (s.length >= 2 && s[s.length - 1] === 'H' && s[s.length - 2] === 'H') || s.length === n;
+  const g = grow(['H', 'T'], stop, (s) => (s.slice(-2).join('') === 'HH' ? 'HH' : 'stop'));
+  return { ...g, kind, n, unit: 'flip', who: (s) => (s.slice(-2).join('') === 'HH' ? 'HH' : 'none'),
+    text: `A coin is flipped until two heads come up in a row, or until it has been flipped ${n} times.` };
+}
+
+function treeQuestion(sc) {
+  const L = sc.leaves;
+  const lens = [...new Set(L.map((s) => s.length))].sort((a, b) => a - b);
+  const asks = sc.kind === 'coins'
+    ? [
+      { q: 'In how many different ways can the flipping go (how many outcomes are there)?', a: L.length, e: `Count the leaves of the tree: ${L.length}.` },
+      { q: 'In how many of the outcomes does the flipping stop because of two heads in a row?', a: L.filter((s) => sc.who(s) === 'HH').length, e: 'Count the leaves that end in HH.' },
+      { q: `In how many outcomes is the coin flipped all ${sc.n} times?`, a: L.filter((s) => s.length === sc.n).length, e: `Count the leaves at depth ${sc.n}.` },
+    ]
+    : [
+      { q: 'In how many different ways can the tournament be played?', a: L.length, e: `Each way is one path from the start to a leaf: ${L.length} leaves.` },
+      { q: 'In how many of these ways does team A win?', a: L.filter((s) => sc.who(s) === 'A').length, e: 'Count the leaves where A wins; by symmetry it is half of all of them.' },
+      { q: `In how many ways does the tournament last the full ${lens[lens.length - 1]} games?`, a: L.filter((s) => s.length === lens[lens.length - 1]).length, e: `Count the leaves at depth ${lens[lens.length - 1]}.` },
+      { q: `In how many ways does it end after exactly ${lens[0]} games?`, a: L.filter((s) => s.length === lens[0]).length, e: `The shortest paths: ${L.filter((s) => s.length === lens[0]).map((s) => s.join('')).join(', ')}.` },
+    ];
+  return pick(asks);
+}
+const listPaths = (L) => L.map((s) => s.join('')).join(', ');
+
+function readTree() {
+  const sc = scenario(false);
+  const a = treeQuestion(sc);
+  return num({
+    prompt: `${sc.text} The possibility tree is drawn below. ${a.q}`,
+    figure: { type: 'tree', root: sc.root },
+    answer: a.a,
+    explain: `${a.e} All ${sc.leaves.length} outcomes: ${listPaths(sc.leaves)}.`,
+  });
+}
+
+function buildTree() {
+  const sc = scenario(chance(0.6));
+  const a = treeQuestion(sc);
+  return num({
+    prompt: `${sc.text} Draw the possibility tree. ${a.q}`,
+    answer: a.a,
+    explain: `Branch on each ${sc.unit} and stop a branch as soon as the process ends. ${a.e} The ${sc.leaves.length} outcomes: ${listPaths(sc.leaves)}.`,
+  });
+}
+
+function treeMultiply() {
+  const sets = shuffle([
+    ['shirts', int(2, 4)], ['pairs of pants', int(2, 3)], ['pairs of shoes', int(2, 3)],
+    ['starters', int(2, 4)], ['mains', int(2, 3)], ['desserts', int(2, 3)],
+  ]).slice(0, 3);
+  const [x, y, z] = sets;
+  const total = x[1] * y[1] * z[1];
+  const label = (name, i) => `${name.split(' ').pop()[0].toUpperCase()}${i + 1}`;
+  const root = { label: '', children: Array.from({ length: x[1] }, (_, i) => ({ label: label(x[0], i), children: Array.from({ length: y[1] }, (_, j) => ({ label: label(y[0], j), children: Array.from({ length: z[1] }, (_, k) => ({ label: label(z[0], k), children: [] })) })) })) };
+  return num({
+    prompt: `You choose one of ${x[1]} ${x[0]}, then one of ${y[1]} ${y[0]}, then one of ${z[1]} ${z[0]}. How many different outfits or meals are possible? (The tree is drawn below.)`,
+    figure: total <= 24 ? { type: 'tree', root } : undefined,
+    answer: total,
+    explain: `Every first choice branches into the same ${y[1]} second choices, and each of those into ${z[1]}: $${x[1]} \\cdot ${y[1]} \\cdot ${z[1]} = ${total}$ leaves. When every branch splits the same way, the tree is just the multiplication rule drawn out.`,
+  });
+}
+
+function treeVsMultiply() {
+  return mc({
+    prompt: 'Teams A and B play until one wins two in a row or a total of three games. Why can\'t you just use the multiplication rule ($2 \\cdot 2 \\cdot 2 \\cdots$) to count the ways the tournament can go?',
+    answer: 'Branches stop at different depths, so each step doesn\'t have the same number of choices.',
+    wrong: ['Because the teams are not equally good.', 'Because the multiplication rule only works for letters and digits.', 'You can: it is $2^5 = 32$ ways.'],
+    explain: 'The multiplication rule needs the same number of choices at every step for every path. Here some games end the tournament (after two in a row) and some don\'t, so you draw the tree and count leaves: 10 ways.',
+  });
+}
+
 /* ---------- Problem 15: inclusion-exclusion with three sets ---------- */
 function threeSets() {
   // Choose the 8 region sizes, then derive the sheet-style data.
@@ -191,11 +295,15 @@ export const multiples = {
   },
 };
 export const multiplication = {
-  id: 'multiplication', title: 'Multiplication rule', group: 'Counting & probability', sheet: [14],
-  blurb: 'License plates: fixed letters, repeats allowed or not, at least one repeat.',
+  id: 'multiplication', title: 'Multiplication rule & trees', group: 'Counting & probability', sheet: [14],
+  blurb: 'License plates, plus possibility trees for tournaments and coin flips that stop early.',
   kinds: {
     plates: { label: 'License plates', gen: plates },
     multRule: { label: 'Other arrangements', gen: multRule },
+    readTree: { label: 'Read a possibility tree', gen: readTree },
+    buildTree: { label: 'Draw the tree yourself', gen: buildTree },
+    treeMultiply: { label: 'Trees and multiplying', gen: treeMultiply },
+    treeVsMultiply: { label: 'When trees beat multiplying', gen: treeVsMultiply },
   },
 };
 export const inclusion = {

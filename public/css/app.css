@@ -114,7 +114,7 @@ kbd { border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: 
 .course-tab.is-on span { color: #9aa5af; }
 
 /* ---------- Logic circuits ---------- */
-.fig-wide svg { max-width: 560px; }
+.fig.fig-wide svg { max-width: 560px; }
 .circuit { width: 100%; height: auto; }
 .circuit .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.6; }
 .circuit .gate { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; }
@@ -122,6 +122,14 @@ kbd { border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: 
 .circuit .c-in { font: 700 17px var(--display); fill: var(--ink); }
 .circuit .c-dot { fill: var(--ink); }
 .fig-row.fig-circuit svg { max-width: 560px; display: block; margin: var(--s2) auto var(--s3); }
+
+/* ---------- Possibility trees ---------- */
+.tree { width: 100%; height: auto; max-height: 560px; }
+.tree .t-edge { stroke: var(--ink-2); stroke-width: 1.4; }
+.tree .t-node { fill: var(--ink); }
+.tree .t-node.is-leaf { fill: var(--blue); }
+.tree .t-lbl { font: 700 14px var(--display); fill: var(--ink); }
+.tree .t-leaf { font: 400 12px var(--mono); fill: var(--ink-3); }
 
 /* ---------- Chamber sign ---------- */
 .q-head { padding: var(--s3) 0 var(--s5); }

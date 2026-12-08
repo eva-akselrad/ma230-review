@@ -135,8 +135,40 @@ export function circuitSVG(f) {
   return `<svg class="circuit" viewBox="0 0 ${W + 10} ${H}" role="img" aria-label="Logic circuit">${wires.join('')}${parts.join('')}</svg>`;
 }
 
+/**
+ * Possibility tree, drawn left to right. node: { label, children: [node], leaf?: string }
+ * The root has no label; each child's label sits on the branch leading to it.
+ */
+export function treeSVG(root) {
+  const COL = 84, ROW = 30, PAD = 20;
+  let leaves = 0, depth = 0;
+  const pos = new Map();
+  (function place(n, d) {
+    depth = Math.max(depth, d);
+    if (!n.children?.length) { pos.set(n, { x: PAD + d * COL, y: PAD + leaves++ * ROW }); return; }
+    n.children.forEach((c) => place(c, d + 1));
+    const ys = n.children.map((c) => pos.get(c).y);
+    pos.set(n, { x: PAD + d * COL, y: (Math.min(...ys) + Math.max(...ys)) / 2 });
+  })(root, 0);
+  const W = PAD * 2 + depth * COL + 70, H = PAD * 2 + (leaves - 1) * ROW;
+  const out = [];
+  (function draw(n) {
+    const { x, y } = pos.get(n);
+    for (const c of n.children || []) {
+      const p = pos.get(c);
+      out.push(`<line class="t-edge" x1="${x}" y1="${y}" x2="${p.x}" y2="${p.y}"/>`);
+      out.push(`<text class="t-lbl" x="${(x + p.x) / 2 + 4}" y="${(y + p.y) / 2 - 4}">${c.label}</text>`);
+      draw(c);
+    }
+    out.push(`<circle class="t-node${n.children?.length ? '' : ' is-leaf'}" cx="${x}" cy="${y}" r="${n.children?.length ? 3.5 : 4.5}"/>`);
+    if (!n.children?.length && n.leaf) out.push(`<text class="t-leaf" x="${x + 10}" y="${y + 4}">${n.leaf}</text>`);
+  })(root);
+  return `<svg class="tree" viewBox="0 0 ${W} ${H}" role="img" aria-label="Possibility tree with ${leaves} outcomes">${out.join('')}</svg>`;
+}
+
 export function figureHTML(fig) {
   if (!fig) return '';
+  if (fig.type === 'tree') return `<figure class="fig fig-wide">${treeSVG(fig.root)}</figure>`;
   if (fig.type === 'circuit') return `<figure class="fig fig-wide">${circuitSVG(fig.f)}</figure>`;
   if (fig.type === 'venn') return `<figure class="fig">${vennSVG(fig.sets, fig.mask)}</figure>`;
   if (fig.type === 'arrows') return `<figure class="fig">${arrowsSVG(fig)}</figure>`;
