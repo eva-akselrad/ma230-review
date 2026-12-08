@@ -32,7 +32,9 @@ export default {
       if (body.length > MAX_BYTES) return json({ error: 'Progress too large.' }, 413);
       let data;
       try { data = JSON.parse(body); } catch { return json({ error: 'Not JSON.' }, 400); }
-      if (!data || typeof data !== 'object' || typeof data.sections !== 'object') return json({ error: 'Not a progress file.' }, 400);
+      // Current saves keep progress per course; older ones had a top-level `sections`.
+      const ok = data && typeof data === 'object' && (typeof data.courses === 'object' || typeof data.sections === 'object');
+      if (!ok) return json({ error: 'Not a progress file.' }, 400);
       await env.PROGRESS.put(key, JSON.stringify(data));
       return json({ name, saved: true });
     }
